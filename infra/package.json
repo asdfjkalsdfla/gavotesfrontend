@@ -16,7 +16,7 @@
     "deploy:all": "pnpm cdk deploy --all --require-approval never"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "aws-cdk": "^2.1149.0",
     "typescript": "^7.0.2"
   },
