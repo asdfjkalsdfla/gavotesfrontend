@@ -149,15 +149,20 @@ export default function VotesMap({
     const backupZoom = countyFilter ? 10 : sizeParam === "small" || sizeParam === "small…" ? 5 : 6.7;
     const backupLatLong = { latitude: 32.7, longitude: -82.5641 };
     const viewState = {
-      bounds: boundingBox,
-      fitBoundsOptions: {
-        maxZoom: 12,
-        padding: { left: 28, right: 28, bottom: 64, top: is3D ? 56 : 24 },
-        pitch: initialPitch,
-        bearing: initialBearing,
-      },
-      ...backupLatLong,
-      zoom: backupZoom,
+      ...(boundingBox
+        ? {
+            bounds: boundingBox,
+            fitBoundsOptions: {
+              maxZoom: 12,
+              padding: { left: 28, right: 28, bottom: 64, top: is3D ? 56 : 24 },
+              pitch: initialPitch,
+              bearing: initialBearing,
+            },
+          }
+        : {
+            ...backupLatLong,
+            zoom: backupZoom,
+          }),
       minZoom: 5,
       maxZoom: 20,
       pitch: initialPitch,
