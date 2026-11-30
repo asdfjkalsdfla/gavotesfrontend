@@ -2,10 +2,14 @@ import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import * as z from "zod/mini";
 import AppLayout from "../components/AppLayout.jsx";
+import elections from "../elections.json";
+import { prefetchElectionLevelData } from "../hooks/useElectionData.ts";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
+
+const DEFAULT_CURRENT_ELECTION = elections.find((e) => e.isCurrentElection)?.name || "2026_general";
 
 // Define search schema for URL parameters that apply globally
 const searchSchema = z.optional(
@@ -22,6 +26,24 @@ const searchSchema = z.optional(
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   validateSearch: searchSchema,
+  loaderDeps: ({ search }) => ({
+    resultsElectionRaceCurrentID:
+      search && "resultsElectionRaceCurrentID" in search ? search.resultsElectionRaceCurrentID : undefined,
+    resultsElectionRacePerviousID:
+      search && "resultsElectionRacePerviousID" in search ? search.resultsElectionRacePerviousID : undefined,
+  }),
+  loader: ({ context, deps }) => {
+    const resultsCurrentName = (deps.resultsElectionRaceCurrentID || "2026_general||US Senate").split("||")[0];
+    const resultsBaseName = (deps.resultsElectionRacePerviousID || "2024_general||President").split("||")[0];
+    const params = {
+      absenteeCurrentName: DEFAULT_CURRENT_ELECTION,
+      absenteeBaseName: "2022_general",
+      resultsCurrentName,
+      resultsBaseName,
+    };
+    prefetchElectionLevelData(context.queryClient, { ...params, level: "state" });
+    prefetchElectionLevelData(context.queryClient, { ...params, level: "county" });
+  },
   component: () => (
     <AppLayout>
       <Outlet />

@@ -1,13 +1,25 @@
+import { lazy, Suspense } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import VotesMap from "../../../views/VotesMap/index.jsx";
 import { useVoterSelectionContext } from "../../../context/VoterSelectionContext";
 import { geoJSONQueryOptions, getGeoJSONFile } from "../../../hooks/useGeoJSON.js";
+
+const VotesMap = lazy(() => import("../../../views/VotesMap/index.jsx"));
+
+const mapFallback = (
+  <div style={{ height: "100%", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#475569", fontSize: 14 }}>
+    Loading map...
+  </div>
+);
 
 function CountyMapsPage() {
   const { county } = Route.useParams();
   const countyFilter = county ? decodeURIComponent(county) : null;
   const pageProps = useVoterSelectionContext();
-  return <VotesMap {...pageProps} countyFilter={countyFilter} initialZoom={10} />;
+  return (
+    <Suspense fallback={mapFallback}>
+      <VotesMap {...pageProps} countyFilter={countyFilter} initialZoom={10} />
+    </Suspense>
+  );
 }
 
 export const Route = createFileRoute("/counties/$county/maps")({

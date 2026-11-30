@@ -48,9 +48,12 @@
     "check": "oxlint src",
     "format": "oxfmt .",
     "format:check": "oxfmt --check",
-    "type-check": "tsc --project . --noEmit"
+    "type-check": "tsc --project . --noEmit",
+    "lighthouse": "lhci autorun",
+    "lighthouse:local": "lhci collect && lhci assert"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.16.1",
     "@tanstack/router-cli": "^1.167.46",
     "@tanstack/router-plugin": "^1.168.48",
     "@testing-library/dom": "^10.4.2",

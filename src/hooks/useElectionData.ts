@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import ElectionResult from "../lib/electionResults/ElectionResult";
 import ElectionResultComparison from "../lib/electionResults/ElectionResultComparison";
@@ -32,7 +33,7 @@ interface RawDataRow {
 }
 
 // Helper function to build API URLs
-const buildApiUrl = (category: string, prefix: string, name: string, level: string): string | null => {
+export const buildApiUrl = (category: string, prefix: string, name: string, level: string): string | null => {
   if (!name) return null;
   return `${import.meta.env.VITE_API_URL_BASE}static/${category}/${prefix}-${name}-${level}.json`;
 };
@@ -54,9 +55,8 @@ const fetchData = async <T = unknown>(url: string, description: string): Promise
   return response.json();
 };
 
-// Custom hook for fetching a single data file
-const useDataFile = <T = RawDataRow[]>(url: string | null, description: string, enabled = true) => {
-  return useQuery({
+export const dataFileQueryOptions = <T = RawDataRow[]>(url: string | null, description: string, enabled = true) =>
+  queryOptions({
     queryKey: ["dataFile", url],
     queryFn: () => {
       if (!url) return null;
@@ -70,6 +70,44 @@ const useDataFile = <T = RawDataRow[]>(url: string | null, description: string, 
       return failureCount < 2;
     },
   });
+
+// Prefetch state and county election JSONs in parallel with route chunk loading
+export const prefetchElectionLevelData = (
+  queryClient: QueryClient,
+  {
+    absenteeCurrentName,
+    absenteeBaseName,
+    resultsCurrentName,
+    resultsBaseName,
+    level,
+  }: {
+    absenteeCurrentName: string;
+    absenteeBaseName: string;
+    resultsCurrentName: string;
+    resultsBaseName: string | null;
+    level: "state" | "county";
+  },
+) => {
+  const files: Array<[string | null, string]> = [
+    [buildApiUrl("absentee", "absenteeSummary", absenteeCurrentName, level), "Absentee Current"],
+    [buildApiUrl("absentee", "absenteeSummary", absenteeBaseName, level), "Absentee Base"],
+    [buildApiUrl("electionResults", "electionResultsSummary", resultsCurrentName, level), "Election Results Current"],
+    [
+      resultsBaseName ? buildApiUrl("electionResults", "electionResultsSummary", resultsBaseName, level) : null,
+      "Election Result Base",
+    ],
+  ];
+
+  for (const [url, description] of files) {
+    if (url) {
+      void queryClient.prefetchQuery(dataFileQueryOptions<RawDataRow[]>(url, description));
+    }
+  }
+};
+
+// Custom hook for fetching a single data file
+const useDataFile = <T = RawDataRow[]>(url: string | null, description: string, enabled = true) => {
+  return useQuery(dataFileQueryOptions<T>(url, description, enabled));
 };
 
 // Custom hook for fetching and combining election data

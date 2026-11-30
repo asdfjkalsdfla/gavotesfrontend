@@ -23,6 +23,15 @@ jobs:
         timeout-minutes: 5
       - run: pnpm run type-check
         timeout-minutes: 5
+      - name: Run Lighthouse CI
+        run: pnpm run lighthouse
+        timeout-minutes: 10
+      - name: Archive Lighthouse Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
       - name: Archive Build Outputs
         uses: actions/upload-artifact@v7
         with:
