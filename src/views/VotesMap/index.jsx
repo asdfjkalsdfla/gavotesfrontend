@@ -99,6 +99,8 @@ export default function VotesMap({
   const updateTurnoutFilter = contextUpdateTurnoutFilter ?? setLocalTurnoutFilter;
   const [userPrefersFlat, setUserPrefersFlat] = useState(false);
   const [heightScaleMultiplier, setHeightScaleMultiplier] = useState(1);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [hasShownMap, setHasShownMap] = useState(false);
   const is3DMode = elevationApproach !== "none" && !userPrefersFlat;
 
   // Track the user's 3D color preference so it can be restored when returning to 3D
@@ -244,11 +246,17 @@ export default function VotesMap({
 
   const onMapLoad = (event) => {
     const map = event?.target || mapRef.current;
-    if (!map) return;
-    const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
-    map.setPitch(target.pitch);
-    map.setBearing(target.bearing);
+    if (map) {
+      const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
+      map.setPitch(target.pitch);
+      map.setBearing(target.bearing);
+    }
+    setIsMapLoaded(true);
   };
+
+  if (isMapLoaded && !isLoadingGeoJSON && !hasShownMap) {
+    setHasShownMap(true);
+  }
 
   const prevCountyFilterRef = useRef(countyFilter);
   useEffect(() => {
@@ -363,10 +371,12 @@ export default function VotesMap({
   }
 
   const isScatterPlot = shouldUseScatterPlot(colorApproach);
+  const isMapVisible = hasShownMap || (isMapLoaded && !isLoadingGeoJSON);
+  const showLoadingOverlay = !isMapVisible || isLoadingGeoJSON;
 
   return (
     <div style={{ height: "100%", width: "100%", position: "relative" }}>
-      {isLoadingGeoJSON && (
+      {showLoadingOverlay && (
         <div
           style={{
             position: "absolute",
@@ -408,6 +418,14 @@ export default function VotesMap({
           </div>
         </div>
       )}
+      <div
+        style={{
+          height: "100%",
+          width: "100%",
+          opacity: isMapVisible ? 1 : 0,
+          transition: "opacity 200ms ease-out",
+        }}
+      >
       {elevationApproach !== "none" && !isScatterPlot && (
         <div
           style={{
@@ -609,6 +627,7 @@ export default function VotesMap({
           isCountyLevel={isCountyLevel}
         />
       )}
+      </div>
     </div>
   );
 }
