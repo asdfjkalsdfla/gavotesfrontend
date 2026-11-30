@@ -17,6 +17,8 @@ jobs:
         with:
           runtime: "node@26.13.1"
       - run: pnpm run build
+        env:
+          VITE_MAP_API_KEY: ${{ secrets.VITE_MAP_API_KEY }}
       # - run: pnpm run buildESB
       - run: pnpm test
       - run: pnpm run check

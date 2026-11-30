@@ -1,14 +1,14 @@
-import "maplibre-gl/dist/maplibre-gl.css";
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Map, useControl } from "react-map-gl/maplibre";
-import { setWorkerUrl } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import DeckGL from "@deck.gl/react";
 import {
   LightingEffect,
   AmbientLight,
   DirectionalLight,
+  FlyToInterpolator,
+  WebMercatorViewport,
 } from "@deck.gl/core";
-import { MapboxOverlay } from "@deck.gl/mapbox";
+import { BitmapLayer } from "@deck.gl/layers";
+import { TileLayer } from "@deck.gl/geo-layers";
 import { useElectionData } from "../../context/ElectionDataProvider.tsx";
 import { useGeoJSON, getGeoJSONFile } from "../../hooks/useGeoJSON.js";
 import MapScale from "./MapScale.jsx";
@@ -23,8 +23,6 @@ import {
 } from "./mapUtils.js";
 import { createMapLayers, shouldUseScatterPlot } from "./layerUtils.js";
 import { createMapTooltip } from "./tooltipUtils.js";
-
-setWorkerUrl(workerUrl);
 
 // Calibrated cartographic lighting: overhead-angled key light keeps horizontal top caps
 // bright and true to legend colors while vertical side walls are cleanly shaded for 3D depth
@@ -48,12 +46,6 @@ const fillLight = new DirectionalLight({
 
 const lightingEffect = new LightingEffect({ ambientLight, dirLight, fillLight });
 
-function DeckGLOverlay(props) {
-  const overlay = useControl(() => new MapboxOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
-
 const PERSPECTIVE_3D = {
   pitch: 42,
   bearing: 352,
@@ -70,8 +62,42 @@ const HEIGHT_SCALE_OPTIONS = [
   { label: "1.5×", value: 1.5, title: "Exaggerated 3D height" },
 ];
 
+const fitViewStateToBounds = (bounds, { width, height, pitch, bearing, is3D }) => {
+  const safeWidth = Math.max(width || 800, 320);
+  const safeHeight = Math.max(height || 600, 320);
+  if (!Array.isArray(bounds) || bounds.length !== 4) {
+    return {
+      latitude: 32.7,
+      longitude: -83.4,
+      zoom: 6.7,
+      minZoom: 5,
+      maxZoom: 20,
+      pitch,
+      bearing,
+    };
+  }
+  const viewport = new WebMercatorViewport({ width: safeWidth, height: safeHeight });
+  const { longitude, latitude, zoom } = viewport.fitBounds(
+    [
+      [bounds[0], bounds[1]],
+      [bounds[2], bounds[3]],
+    ],
+    {
+      padding: { left: 28, right: 28, bottom: 64, top: is3D ? 56 : 24 },
+    },
+  );
+  return {
+    longitude,
+    latitude,
+    zoom: Math.min(zoom, 12),
+    minZoom: 5,
+    maxZoom: 20,
+    pitch,
+    bearing,
+  };
+};
+
 export default function VotesMap({
-  mapStyle = "https://basemaps.cartocdn.com/gl/positron-nolabels-gl-style/style.json",
   activeSelection,
   updateActiveSelection,
   updateActiveHover,
@@ -81,7 +107,7 @@ export default function VotesMap({
   initialZoom,
   userHasSetLevel,
 }) {
-  const mapRef = useRef();
+  const containerRef = useRef(null);
   const { locationResults } = useElectionData();
   const {
     elevationApproach,
@@ -135,59 +161,72 @@ export default function VotesMap({
   }, [dataGeoJSON]);
 
   // ************************************************
-  // Calc the initial map state
+  // Calc & manage view state (standalone DeckGL)
   // ************************************************
-  const INITIAL_VIEW_STATE = useMemo(() => {
-    const is3D = elevationApproach !== "none";
-    const initialPitch = is3D ? PERSPECTIVE_3D.pitch : PERSPECTIVE_2D.pitch;
-    const initialBearing = is3D ? PERSPECTIVE_3D.bearing : PERSPECTIVE_2D.bearing;
+  const latestViewStateRef = useRef(null);
 
-    // Change the zoom level based upon the size of the viewport
-    const sizeParam = "none";
-    const boundingBox = boundingBoxesForCounties[countyFilter || "STATE"];
-
-    const backupZoom = countyFilter ? 10 : sizeParam === "small" || sizeParam === "small…" ? 5 : 6.7;
-    const backupLatLong = { latitude: 32.7, longitude: -82.5641 };
-    const viewState = {
-      bounds: boundingBox,
-      fitBoundsOptions: {
-        maxZoom: 12,
-        padding: { left: 28, right: 28, bottom: 64, top: is3D ? 56 : 24 },
-        pitch: initialPitch,
-        bearing: initialBearing,
-      },
-      ...backupLatLong,
-      zoom: backupZoom,
-      minZoom: 5,
-      maxZoom: 20,
-      pitch: initialPitch,
-      bearing: initialBearing,
-    };
-    return viewState;
-  }, [countyFilter, elevationApproach]);
-
-  // ************************************************
-  // Adjust map on setting changes
-  // ************************************************
-  // Adjust pitch and bearing when changing the elevation approach
-  useEffect(() => {
-    if (mapRef && mapRef.current) {
-      if (elevationApproach === "none") {
-        mapRef.current.flyTo({ ...PERSPECTIVE_2D, duration: 800 });
-      } else if (!userPrefersFlat) {
-        const pitch = mapRef.current.getPitch ? mapRef.current.getPitch() : 0;
-        if (pitch < 15) {
-          mapRef.current.flyTo({ ...PERSPECTIVE_3D, duration: 800 });
-        }
-      }
+  const getContainerDimensions = useCallback(() => {
+    const el = containerRef.current;
+    if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+      return { width: el.clientWidth, height: el.clientHeight };
     }
-  }, [elevationApproach, userPrefersFlat]);
+    return {
+      width: typeof window !== "undefined" ? Math.round(window.innerWidth * 0.65) : 800,
+      height: typeof window !== "undefined" ? Math.max(window.innerHeight - 64, 480) : 600,
+    };
+  }, []);
+
+  const [cameraOverride, setCameraOverride] = useState(null);
+  const [containerSize, setContainerSize] = useState(() => ({
+    width: typeof window !== "undefined" ? Math.round(window.innerWidth * 0.65) : 800,
+    height: typeof window !== "undefined" ? Math.max(window.innerHeight - 64, 480) : 600,
+  }));
+
+  // Measure real container dimensions via ResizeObserver (external DOM subscription)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let measured = false;
+    const observer = new ResizeObserver((entries) => {
+      if (measured) return;
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        measured = true;
+        setContainerSize({ width: rect.width, height: rect.height });
+        observer.disconnect();
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const baseViewState = useMemo(() => {
+    const is3D = elevationApproach !== "none" && !userPrefersFlat;
+    const target = is3D ? PERSPECTIVE_3D : PERSPECTIVE_2D;
+    const bounds = boundingBoxesForCounties[countyFilter || "STATE"];
+    return {
+      ...fitViewStateToBounds(bounds, {
+        ...containerSize,
+        ...target,
+        is3D,
+      }),
+      transitionDuration: 600,
+      transitionInterpolator: new FlyToInterpolator(),
+    };
+  }, [countyFilter, elevationApproach, userPrefersFlat, containerSize]);
+
+  const activeInitialViewState = cameraOverride ?? baseViewState;
 
   const togglePerspective = () => {
-    if (!mapRef.current) return;
+    const current = latestViewStateRef.current ?? activeInitialViewState;
     if (is3DMode) {
       // Switching to 2D: remember 3D color and switch color to the height/turnout metric
-      mapRef.current.flyTo({ ...PERSPECTIVE_2D, duration: 600 });
+      setCameraOverride({
+        ...current,
+        ...PERSPECTIVE_2D,
+        transitionDuration: 600,
+        transitionInterpolator: new FlyToInterpolator(),
+      });
       setUserPrefersFlat(true);
       if (elevationApproach !== "none" && elevationApproach !== colorApproach) {
         last3DColorRef.current = colorApproach;
@@ -197,7 +236,12 @@ export default function VotesMap({
       }
     } else {
       // Switching to 3D: restore previous 3D color (e.g. Vote Share)
-      mapRef.current.flyTo({ ...PERSPECTIVE_3D, duration: 600 });
+      setCameraOverride({
+        ...current,
+        ...PERSPECTIVE_3D,
+        transitionDuration: 600,
+        transitionInterpolator: new FlyToInterpolator(),
+      });
       setUserPrefersFlat(false);
       if (elevationApproach !== "none" && colorApproach === elevationApproach) {
         const restoreColor = last3DColorRef.current || "electionResultPerRepublicanPer";
@@ -209,70 +253,59 @@ export default function VotesMap({
   };
 
   const rotateCamera = (deltaBearing) => {
-    const map = mapRef.current;
-    if (!map) return;
-    const currentBearing = map.getBearing ? map.getBearing() : PERSPECTIVE_3D.bearing;
-    const currentPitch = map.getPitch ? map.getPitch() : PERSPECTIVE_3D.pitch;
-    map.easeTo({
-      bearing: (currentBearing + deltaBearing + 360) % 360,
-      pitch: Math.max(currentPitch, PERSPECTIVE_3D.pitch),
-      duration: 350,
+    const current = latestViewStateRef.current ?? activeInitialViewState;
+    setCameraOverride({
+      ...current,
+      bearing: ((current.bearing ?? PERSPECTIVE_3D.bearing) + deltaBearing + 360) % 360,
+      pitch: Math.max(current.pitch ?? PERSPECTIVE_3D.pitch, PERSPECTIVE_3D.pitch),
+      transitionDuration: 350,
+      transitionInterpolator: new FlyToInterpolator(),
     });
   };
 
   const resetCameraView = () => {
-    const map = mapRef.current;
-    if (!map) return;
     const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
     const bounds = boundingBoxesForCounties[countyFilter || "STATE"];
-    if (bounds && map.fitBounds) {
-      map.fitBounds(bounds, {
-        bearing: target.bearing,
-        pitch: target.pitch,
-        padding: { left: 28, right: 28, bottom: 64, top: is3DMode ? 56 : 24 },
-        duration: 600,
-      });
-    } else {
-      map.flyTo({ ...target, duration: 600 });
-    }
+    const next = fitViewStateToBounds(bounds, {
+      ...getContainerDimensions(),
+      ...target,
+      is3D: is3DMode,
+    });
+    setCameraOverride({
+      ...next,
+      transitionDuration: 600,
+      transitionInterpolator: new FlyToInterpolator(),
+    });
   };
 
-  const onMapLoad = (event) => {
-    const map = event?.target || mapRef.current;
-    if (!map) return;
-    const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
-    map.setPitch(target.pitch);
-    map.setBearing(target.bearing);
-  };
-
-  const prevCountyFilterRef = useRef(countyFilter);
-  useEffect(() => {
-    if (mapRef && mapRef.current && (countyFilter || prevCountyFilterRef.current !== countyFilter)) {
-      prevCountyFilterRef.current = countyFilter;
-      const map = mapRef.current;
-      const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
-      map.fitBounds(boundingBoxesForCounties[countyFilter || "STATE"], {
-        bearing: target.bearing,
-        pitch: target.pitch,
-        padding: { left: 28, right: 28, bottom: 64, top: is3DMode ? 56 : 24 },
-      });
+  // Clear manual camera override whenever countyFilter or elevationApproach changes
+  const [trackedCameraKey, setTrackedCameraKey] = useState(`${countyFilter ?? ""}|${elevationApproach}`);
+  const currentCameraKey = `${countyFilter ?? ""}|${elevationApproach}`;
+  if (trackedCameraKey !== currentCameraKey) {
+    setTrackedCameraKey(currentCameraKey);
+    if (cameraOverride !== null) {
+      setCameraOverride(null);
     }
-  }, [countyFilter, is3DMode]);
+  }
 
   // ************************************************
   // Manage the zoom level
   // ************************************************
   const [currentZoomLevel, updateCurrentZoomLevel] = useState(initialZoom);
   const transitionZoom = 8;
-  const updateZoomLevel = (viewState) => {
-    updateCurrentZoomLevel(viewState.zoom);
-    if (typeof viewState.pitch === "number") {
-      setUserPrefersFlat(viewState.pitch <= 15);
-    }
+  const handleViewStateChange = useCallback(
+    ({ viewState: nextViewState }) => {
+      latestViewStateRef.current = nextViewState;
+      updateCurrentZoomLevel(nextViewState.zoom);
+      if (typeof nextViewState.pitch === "number") {
+        setUserPrefersFlat(nextViewState.pitch <= 15);
+      }
 
-    // If the user zooms in and hasn't set that they're at precinct or county level, automatically change it
-    if (!userHasSetLevel) updateIsCountyLevel(viewState.zoom <= transitionZoom);
-  };
+      // If the user zooms in and hasn't set that they're at precinct or county level, automatically change it
+      if (!userHasSetLevel) updateIsCountyLevel(nextViewState.zoom <= transitionZoom);
+    },
+    [userHasSetLevel, updateIsCountyLevel],
+  );
 
   // TODO - think through scale strategy; don't want to be deceptive when you switch between county and precinct level but you also do have more variation between those
 
@@ -301,9 +334,37 @@ export default function VotesMap({
   );
 
   // ************************************************
-  // Layers on the Map
+  // Layers on the Map (Carto Positron raster basemap + data layers)
   // ************************************************
-  const layers = useMemo(() => {
+  const basemapLayer = useMemo(() => {
+    const apiKey = import.meta.env.VITE_MAP_API_KEY;
+    const keyQuery = apiKey ? `?key=${encodeURIComponent(apiKey)}` : "";
+    const tileUrls = [
+      `https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png${keyQuery}`,
+      `https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png${keyQuery}`,
+      `https://c.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png${keyQuery}`,
+      `https://d.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png${keyQuery}`,
+    ];
+    return new TileLayer({
+      id: "carto-positron-basemap",
+      data: tileUrls,
+      minZoom: 0,
+      maxZoom: 19,
+      tileSize: 256,
+      maxRequests: 8,
+      pickable: false,
+      renderSubLayers: (props) => {
+        const { boundingBox } = props.tile;
+        return new BitmapLayer(props, {
+          data: null,
+          image: props.data,
+          bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]],
+        });
+      },
+    });
+  }, []);
+
+  const dataLayers = useMemo(() => {
     if (!dataGeoJSON) return [];
     return createMapLayers({
       colorApproach,
@@ -334,6 +395,8 @@ export default function VotesMap({
     turnoutFilter,
   ]);
 
+  const layers = useMemo(() => [basemapLayer, ...dataLayers], [basemapLayer, dataLayers]);
+
   const effects = useMemo(() => {
     return is3DMode && elevationApproach !== "none" ? [lightingEffect] : [];
   }, [is3DMode, elevationApproach]);
@@ -360,7 +423,7 @@ export default function VotesMap({
   const isScatterPlot = shouldUseScatterPlot(colorApproach);
 
   return (
-    <div style={{ height: "100%", width: "100%", position: "relative" }}>
+    <div ref={containerRef} style={{ height: "100%", width: "100%", position: "relative", backgroundColor: "#d4dadc" }}>
       {isLoadingGeoJSON && (
         <div
           style={{
@@ -574,21 +637,37 @@ export default function VotesMap({
           )}
         </div>
       )}
-      <Map
-        initialViewState={INITIAL_VIEW_STATE}
-        reuseMap
-        mapStyle={mapStyle}
-        ref={mapRef}
-        onLoad={onMapLoad}
-        onViewStateChange={(viewport) => updateZoomLevel(viewport.viewState)}
+      <DeckGL
+        initialViewState={activeInitialViewState}
+        onViewStateChange={handleViewStateChange}
+        controller={true}
+        layers={layers}
+        effects={effects}
+        getTooltip={getTooltip}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: 4,
+          right: 6,
+          zIndex: 5,
+          fontSize: "10px",
+          color: "#475569",
+          backgroundColor: "rgba(255, 255, 255, 0.72)",
+          padding: "1px 5px",
+          borderRadius: "3px",
+          pointerEvents: "auto",
+        }}
       >
-        <DeckGLOverlay
-          layers={layers}
-          effects={effects}
-          controller={true}
-          getTooltip={getTooltip}
-        />
-      </Map>
+        ©{" "}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+          OpenStreetMap
+        </a>{" "}
+        ©{" "}
+        <a href="https://carto.com/attributions" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+          CARTO
+        </a>
+      </div>
       {(scaleToColorFunction || isScatterPlot || (is3DMode && !isScatterPlot && elevationApproach !== "none") || turnoutFilter?.enabled) && (
         <MapScale
           scaleToColorFunction={scaleToColorFunction}
