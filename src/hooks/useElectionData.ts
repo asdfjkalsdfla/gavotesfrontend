@@ -80,22 +80,25 @@ export const prefetchElectionLevelData = (
     resultsCurrentName,
     resultsBaseName,
     level,
+    includeAbsentee = true,
   }: {
     absenteeCurrentName: string;
     absenteeBaseName: string;
     resultsCurrentName: string;
     resultsBaseName: string | null;
     level: "state" | "county";
+    includeAbsentee?: boolean;
   },
 ) => {
   const files: Array<[string | null, string]> = [
-    [buildApiUrl("absentee", "absenteeSummary", absenteeCurrentName, level), "Absentee Current"],
-    [buildApiUrl("absentee", "absenteeSummary", absenteeBaseName, level), "Absentee Base"],
+    ...(includeAbsentee
+      ? ([
+          [buildApiUrl("absentee", "absenteeSummary", absenteeCurrentName, level), "Absentee Current"],
+          [buildApiUrl("absentee", "absenteeSummary", absenteeBaseName, level), "Absentee Base"],
+        ] as Array<[string | null, string]>)
+      : []),
     [buildApiUrl("electionResults", "electionResultsSummary", resultsCurrentName, level), "Election Results Current"],
-    [
-      resultsBaseName ? buildApiUrl("electionResults", "electionResultsSummary", resultsBaseName, level) : null,
-      "Election Result Base",
-    ],
+    [resultsBaseName ? buildApiUrl("electionResults", "electionResultsSummary", resultsBaseName, level) : null, "Election Result Base"],
   ];
 
   for (const [url, description] of files) {
@@ -121,41 +124,27 @@ export const useElectionData = (
   enabled = true,
   targetDaysOut?: number,
   includeDemographics = true,
+  includeAbsentee = true,
 ) => {
-  const absenteeCurrentFileLocation = buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level);
-  const absenteeBaseFileLocation = buildApiUrl("absentee", "absenteeSummary", absenteeElectionBase?.name || "", level);
-  const electionResultsCurrentFileLocation = buildApiUrl(
-    "electionResults",
-    "electionResultsSummary",
-    resultsElectionRaceCurrent?.election?.name || "",
-    level,
-  );
+  const absenteeCurrentFileLocation = includeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level) : null;
+  const absenteeBaseFileLocation = includeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionBase?.name || "", level) : null;
+  const electionResultsCurrentFileLocation = buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRaceCurrent?.election?.name || "", level);
   const electionResultBaseFileLocation = resultsElectionRacePervious
     ? buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRacePervious?.election?.name || "", level)
     : null;
   const demographicsFileLocation =
-    level === "state" || !includeDemographics
-      ? null
-      : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2020.json`;
+    level === "state" || !includeDemographics ? null : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2020.json`;
 
   // Fetch all data files independently
   const absenteeCurrentQuery = useDataFile<RawDataRow[]>(absenteeCurrentFileLocation, "Absentee Current", enabled);
   const absenteeBaseQuery = useDataFile<RawDataRow[]>(absenteeBaseFileLocation, "Absentee Base", enabled);
-  const electionResultsCurrentQuery = useDataFile<RawDataRow[]>(
-    electionResultsCurrentFileLocation,
-    "Election Results Current",
-    enabled,
-  );
+  const electionResultsCurrentQuery = useDataFile<RawDataRow[]>(electionResultsCurrentFileLocation, "Election Results Current", enabled);
   const electionResultBaseQuery = useDataFile<RawDataRow[]>(
     electionResultBaseFileLocation,
     "Election Result Base",
     enabled && !!electionResultBaseFileLocation,
   );
-  const demographicsQuery = useDataFile<RawDataRow[]>(
-    demographicsFileLocation,
-    "Demographics",
-    enabled && !!demographicsFileLocation,
-  );
+  const demographicsQuery = useDataFile<RawDataRow[]>(demographicsFileLocation, "Demographics", enabled && !!demographicsFileLocation);
 
   // Critical loading: only consider active primary queries
   const isPrimaryAbsenteeLoading = !!absenteeCurrentFileLocation && absenteeCurrentQuery.isLoading;
@@ -260,8 +249,7 @@ export const useElectionData = (
     }
 
     // 5. Compute Comparisons when paired data exists
-    const scaleFactor =
-      rdStateVotesTotalBase !== 0 && rdStateVotesTotalCurrent !== 0 ? rdStateVotesTotalCurrent / rdStateVotesTotalBase : 1;
+    const scaleFactor = rdStateVotesTotalBase !== 0 && rdStateVotesTotalCurrent !== 0 ? rdStateVotesTotalCurrent / rdStateVotesTotalBase : 1;
 
     // Determine target days out for absentee comparison (use provided statewide days out, or compute max from current absentee dataset)
     let effectiveDaysOut = targetDaysOut;
@@ -280,22 +268,14 @@ export const useElectionData = (
 
     combinedElectionData.forEach((result) => {
       if (result.electionResultsCurrent && result.electionResultsBase) {
-        result.electionResultsComparison = new ElectionResultComparison(
-          result.electionResultsCurrent,
-          result.electionResultsBase,
-          scaleFactor,
-        );
+        result.electionResultsComparison = new ElectionResultComparison(result.electionResultsCurrent, result.electionResultsBase, scaleFactor);
       } else {
         result.electionResultsComparison = undefined;
       }
 
       if (result.absenteeBase && (result.absenteeCurrent || (absenteeCurrentJSON && absenteeCurrentJSON.length > 0))) {
         const currentBallots = result.absenteeCurrent ?? new AbsenteeBallots({ votesByDay: [] });
-        result.absenteeBallotComparison = new AbsenteeBallotsComparison(
-          currentBallots,
-          result.absenteeBase,
-          effectiveDaysOut,
-        );
+        result.absenteeBallotComparison = new AbsenteeBallotsComparison(currentBallots, result.absenteeBase, effectiveDaysOut);
       } else {
         result.absenteeBallotComparison = null;
       }

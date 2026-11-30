@@ -12,6 +12,7 @@ import type CombinedElectionRow from "../lib/electionResults/CombinedElectionRow
 import elections from "../elections.json";
 
 const DEMOGRAPHIC_METRICS = new Set(["whitePer", "blackPer", "hispanicPer"]);
+const ABSENTEE_METRICS = new Set(["votes", "turnoutAbs", "turnoutAbsSameDay", "turnoutAbsenteeBallots"]);
 
 // Define the shape of our election data context
 interface ElectionDataContextValue {
@@ -55,6 +56,23 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
       ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) || DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterYAxis)
       : false);
 
+  const includeAbsentee =
+    displayType === undefined ||
+    displayType === "table" ||
+    Boolean(summaryPrefs?.showAbsentee) ||
+    (displayType === "scatter" &&
+      Boolean(
+        scatterPrefs &&
+          (ABSENTEE_METRICS.has(scatterPrefs.scatterXAxis) || ABSENTEE_METRICS.has(scatterPrefs.scatterYAxis)),
+      )) ||
+    (displayType === "map" &&
+      Boolean(
+        mapPrefs &&
+          (mapPrefs.elevationApproach !== "none" ||
+            ABSENTEE_METRICS.has(mapPrefs.colorApproach) ||
+            mapPrefs.turnoutFilter?.enabled),
+      ));
+
   const absenteeElectionCurrent = useMemo(() => convertElectionIDToObject(absenteeElectionCurrentID), [absenteeElectionCurrentID]);
   const absenteeElectionBase = useMemo(() => convertElectionIDToObject(absenteeElectionBaseID), [absenteeElectionBaseID]);
   const resultsElectionRaceCurrent = useMemo(() => convertElectionRaceIDToObject(resultsElectionRaceCurrentID), [resultsElectionRaceCurrentID]);
@@ -71,6 +89,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     true,
     undefined,
     false,
+    includeAbsentee,
   );
 
   // Extract statewide data first to provide unified statewide target day to county/precinct comparisons
@@ -93,6 +112,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     true,
     statewideTargetDaysOut,
     includeDemographics,
+    includeAbsentee,
   );
 
   const precinctQuery = useElectionDataQuery(
@@ -105,6 +125,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     !isCountyLevel,
     statewideTargetDaysOut,
     includeDemographics,
+    includeAbsentee,
   );
 
   const locationQuery = isCountyLevel ? countyQuery : precinctQuery;
