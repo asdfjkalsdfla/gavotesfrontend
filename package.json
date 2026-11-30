@@ -50,7 +50,8 @@
     "format:check": "oxfmt --check",
     "type-check": "tsc --project . --noEmit",
     "lighthouse": "lhci autorun",
-    "lighthouse:local": "lhci collect && lhci assert"
+    "lighthouse:local": "lhci collect && lhci assert",
+    "simplify-shapefiles": "node scripts/simplify-shapefiles.mjs"
   },
   "devDependencies": {
     "@lhci/cli": "^0.16.1",
