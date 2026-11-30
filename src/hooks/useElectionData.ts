@@ -82,6 +82,7 @@ export const useElectionData = (
   isCountyLevel: boolean,
   enabled = true,
   targetDaysOut?: number,
+  includeDemographics = true,
 ) => {
   const absenteeCurrentFileLocation = buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level);
   const absenteeBaseFileLocation = buildApiUrl("absentee", "absenteeSummary", absenteeElectionBase?.name || "", level);
@@ -94,7 +95,10 @@ export const useElectionData = (
   const electionResultBaseFileLocation = resultsElectionRacePervious
     ? buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRacePervious?.election?.name || "", level)
     : null;
-  const demographicsFileLocation = `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2020.json`;
+  const demographicsFileLocation =
+    level === "state" || !includeDemographics
+      ? null
+      : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2020.json`;
 
   // Fetch all data files independently
   const absenteeCurrentQuery = useDataFile<RawDataRow[]>(absenteeCurrentFileLocation, "Absentee Current", enabled);
@@ -109,7 +113,11 @@ export const useElectionData = (
     "Election Result Base",
     enabled && !!electionResultBaseFileLocation,
   );
-  const demographicsQuery = useDataFile<RawDataRow[]>(demographicsFileLocation, "Demographics", enabled);
+  const demographicsQuery = useDataFile<RawDataRow[]>(
+    demographicsFileLocation,
+    "Demographics",
+    enabled && !!demographicsFileLocation,
+  );
 
   // Critical loading: only consider active primary queries
   const isPrimaryAbsenteeLoading = !!absenteeCurrentFileLocation && absenteeCurrentQuery.isLoading;

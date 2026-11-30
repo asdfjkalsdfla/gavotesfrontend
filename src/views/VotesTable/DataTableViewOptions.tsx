@@ -1,6 +1,6 @@
 "use client";
 
-import { IconLayoutColumns } from "@tabler/icons-react";
+import { Columns3 as IconLayoutColumns } from "lucide-react";
 import type { ReactTable, RowData } from "@tanstack/react-table";
 
 import { Button } from "@/components/ui/button";

@@ -30,7 +30,15 @@ jobs:
           aws-region: us-east-1
       - name: Copy files to the test website with the AWS CLI
         run: |
-          aws s3 sync build/. s3://georgiavotesvisual-latest --cache-control max-age=31536000
+          aws s3 sync build/assets/ s3://georgiavotesvisual-latest/assets/ \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync build/ s3://georgiavotesvisual-latest/ \
+            --exclude "assets/*" \
+            --exclude "static/*" \
+            --exclude "index.html" \
+            --cache-control "public, max-age=86400"
+          aws s3 cp build/index.html s3://georgiavotesvisual-latest/index.html \
+            --cache-control "public, max-age=0, must-revalidate"
       - name: Update Cloudfront Distro
         run: |
-          aws cloudfront create-invalidation --distribution-id E3PTAV7LNU8JS2 --paths "/*"
+          aws cloudfront create-invalidation --distribution-id E3PTAV7LNU8JS2 --paths "/index.html"

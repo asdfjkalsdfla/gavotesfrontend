@@ -1,4 +1,4 @@
-import { ArrowDownIcon, ArrowUpIcon, CaretSortIcon, EyeNoneIcon } from "@radix-ui/react-icons";
+import { ArrowDown as ArrowDownIcon, ArrowUp as ArrowUpIcon, ChevronsUpDown as CaretSortIcon, EyeOff as EyeNoneIcon } from "lucide-react";
 import type { Column, RowData } from "@tanstack/react-table";
 
 import { cn } from "@/lib/utils";

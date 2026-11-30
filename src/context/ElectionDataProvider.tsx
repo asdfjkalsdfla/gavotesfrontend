@@ -3,10 +3,15 @@ import { createContext, useContext, useMemo } from "react";
 
 import { useElectionSelection } from "./ElectionSelectionContext.tsx";
 import { useElectionData as useElectionDataQuery } from "../hooks/useElectionData.ts";
+import { useMapPreference } from "../views/VotesMap/PreferenceContext.tsx";
+import { useScatterPreference } from "../views/VotesScatter/PreferenceContext.tsx";
+import { useSummaryPreferences } from "../views/VotesSummary/PreferenceContext.tsx";
 import type { Election, ElectionRace } from "../lib/electionResults/types.ts";
 import type CombinedElectionRow from "../lib/electionResults/CombinedElectionRow.ts";
 
 import elections from "../elections.json";
+
+const DEMOGRAPHIC_METRICS = new Set(["whitePer", "blackPer", "hispanicPer"]);
 
 // Define the shape of our election data context
 interface ElectionDataContextValue {
@@ -27,6 +32,7 @@ interface ElectionDataContextValue {
 interface ElectionDataProviderProps {
   isCountyLevel: boolean;
   countyFilter?: string;
+  displayType?: string;
   children: ReactNode;
 }
 
@@ -35,8 +41,20 @@ export const ElectionDataContext = createContext<ElectionDataContextValue | null
 const EMPTY_ELECTION_MAP = new Map<string, CombinedElectionRow>();
 const EMPTY_ELECTION_ROW: CombinedElectionRow = { id: "", CTYNAME: "" };
 
-export function ElectionDataProvider({ isCountyLevel, countyFilter, children }: ElectionDataProviderProps) {
+export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType, children }: ElectionDataProviderProps) {
   const { absenteeElectionBaseID, absenteeElectionCurrentID, resultsElectionRaceCurrentID, resultsElectionRacePerviousID } = useElectionSelection();
+  const mapPrefs = useMapPreference();
+  const scatterPrefs = useScatterPreference();
+  const summaryPrefs = useSummaryPreferences();
+
+  const includeDemographics =
+    displayType === "table" ||
+    Boolean(summaryPrefs?.showDemographics) ||
+    (mapPrefs ? DEMOGRAPHIC_METRICS.has(mapPrefs.colorApproach) : false) ||
+    (scatterPrefs
+      ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) || DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterYAxis)
+      : false);
+
   const absenteeElectionCurrent = useMemo(() => convertElectionIDToObject(absenteeElectionCurrentID), [absenteeElectionCurrentID]);
   const absenteeElectionBase = useMemo(() => convertElectionIDToObject(absenteeElectionBaseID), [absenteeElectionBaseID]);
   const resultsElectionRaceCurrent = useMemo(() => convertElectionRaceIDToObject(resultsElectionRaceCurrentID), [resultsElectionRaceCurrentID]);
@@ -49,6 +67,9 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, children }: 
     resultsElectionRaceCurrent || null,
     resultsElectionRacePervious || null,
     "state",
+    false,
+    true,
+    undefined,
     false,
   );
 
@@ -71,6 +92,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, children }: 
     true,
     true,
     statewideTargetDaysOut,
+    includeDemographics,
   );
 
   const precinctQuery = useElectionDataQuery(
@@ -82,6 +104,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, children }: 
     false,
     !isCountyLevel,
     statewideTargetDaysOut,
+    includeDemographics,
   );
 
   const locationQuery = isCountyLevel ? countyQuery : precinctQuery;

@@ -1,5 +1,5 @@
 import { quantile, normalizeZeroOne, normalizeZeroCenterToZeroOne } from "../../Utils.jsx";
-import * as d3ScaleChromatic from "d3-scale-chromatic";
+import { interpolateGreens, interpolateBlues, interpolateReds } from "d3-scale-chromatic";
 import { scaleLinear } from "d3-scale";
 
 // Color scale constants - high-contrast election cartography palette
@@ -125,7 +125,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.electionResultsComparison?.totalVotesPercent),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateGreens;
+      scaleToColorFunction = interpolateGreens;
       colorFunction = (f) => {
         const rawVal = f.properties?.electionResultsComparison?.totalVotesPercent;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
@@ -139,7 +139,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.absenteeBallotComparison?.turnoutAbsenteeBallots),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateGreens;
+      scaleToColorFunction = interpolateGreens;
       colorFunction = (f) => {
         const rawVal = f.properties?.absenteeBallotComparison?.turnoutAbsenteeBallots;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
@@ -153,7 +153,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateGreens;
+      scaleToColorFunction = interpolateGreens;
       colorFunction = (f) => {
         const rawVal = f.properties?.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
@@ -167,7 +167,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.absenteeCurrent?.totalAbsenteeVotes),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateBlues;
+      scaleToColorFunction = interpolateBlues;
       colorFunction = (f) => {
         const rawVal = f.properties?.absenteeCurrent?.totalAbsenteeVotes;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
@@ -183,7 +183,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
       );
       scaleMin = Math.abs(firstMin) > Math.abs(firstMax) ? -1 * Math.abs(firstMin) : -1 * Math.abs(firstMax);
       scaleMax = -1 * scaleMin;
-      scaleToColorFunction = (value) => (value < 0.5 ? d3ScaleChromatic.interpolateReds(1 - 2 * value) : d3ScaleChromatic.interpolateBlues(2 * (value - 0.5)));
+      scaleToColorFunction = (value) => (value < 0.5 ? interpolateReds(1 - 2 * value) : interpolateBlues(2 * (value - 0.5)));
 
       colorFunction = (f) => {
         const perAdjusted = normalizeZeroCenterToZeroOne(f.properties?.electionResultsComparison?.perShiftDemocratic, scaleMin, scaleMax);
@@ -197,7 +197,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.demographics?.hispanicPer),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateGreens;
+      scaleToColorFunction = interpolateGreens;
       colorFunction = (f) => {
         const rawVal = f.properties?.demographics?.hispanicPer;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
@@ -211,7 +211,7 @@ export const createColorFunction = (colorApproach, isCountyLevel, locationResult
         [...locationResults.values()].map((datapoint) => datapoint?.demographics?.blackPer),
         isCountyLevel ? [0.01, 0.99] : [0.02, 0.98],
       );
-      scaleToColorFunction = d3ScaleChromatic.interpolateGreens;
+      scaleToColorFunction = interpolateGreens;
       colorFunction = (f) => {
         const rawVal = f.properties?.demographics?.blackPer;
         if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;

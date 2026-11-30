@@ -10,7 +10,7 @@ import {
 } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { useElectionData } from "../../context/ElectionDataProvider.tsx";
-import { useGeoJSON } from "../../hooks/useGeoJSON.js";
+import { useGeoJSON, getGeoJSONFile } from "../../hooks/useGeoJSON.js";
 import MapScale from "./MapScale.jsx";
 import { useMapPreference } from "./PreferenceContext.tsx";
 import boundingBoxesForCounties from "../../VotesMapCountiesBB.json";
@@ -119,11 +119,7 @@ export default function VotesMap({
   // If the user sets a specific county, we show only that counties data @ precinct level
   // Otherwise, we determine if we show counties or precinct state wide data
 
-  const geoJSONFile = countyFilter
-    ? `static/shapeFiles/GA_precincts_2022_${countyFilter}_simple.json`
-    : isCountyLevel
-      ? "static/shapeFiles/GA_counties_simple.json"
-      : "static/shapeFiles/GA_precincts_simple_2022.json";
+  const geoJSONFile = getGeoJSONFile(countyFilter, isCountyLevel);
 
   // Use React Query to fetch and cache GeoJSON data
   const { data: dataGeoJSONBase, isLoading: isLoadingGeoJSON, error: geoJSONError } = useGeoJSON(geoJSONFile);
@@ -308,6 +304,7 @@ export default function VotesMap({
   // Layers on the Map
   // ************************************************
   const layers = useMemo(() => {
+    if (!dataGeoJSON) return [];
     return createMapLayers({
       colorApproach,
       elevationApproach,
@@ -350,38 +347,6 @@ export default function VotesMap({
     });
   };
 
-  // Show loading state
-  if (isLoadingGeoJSON) {
-    return (
-      <div
-        style={{
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 12,
-          color: "#475569",
-          fontSize: 14,
-        }}
-      >
-        <style>{`@keyframes votesMapSpin { to { transform: rotate(360deg); } }`}</style>
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: "50%",
-            border: "3px solid #cbd5e1",
-            borderTopColor: "#3b6fb6",
-            animation: "votesMapSpin 0.8s linear infinite",
-          }}
-        />
-        <div>Loading map data...</div>
-      </div>
-    );
-  }
-
   // Show error state
   if (geoJSONError) {
     const errorMessage = geoJSONError?.message || geoJSONError?.toString() || "Unknown error occurred";
@@ -396,6 +361,48 @@ export default function VotesMap({
 
   return (
     <div style={{ height: "100%", width: "100%", position: "relative" }}>
+      {isLoadingGeoJSON && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 20,
+            pointerEvents: "none",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <style>{`@keyframes votesMapSpin { to { transform: rotate(360deg); } }`}</style>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "8px 16px",
+              borderRadius: "999px",
+              backgroundColor: "rgba(255, 255, 255, 0.9)",
+              backdropFilter: "blur(8px)",
+              boxShadow: "0 4px 14px rgba(15, 23, 42, 0.16)",
+              color: "#475569",
+              fontSize: 13,
+              fontWeight: 500,
+            }}
+          >
+            <div
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: "50%",
+                border: "2.5px solid #cbd5e1",
+                borderTopColor: "#3b6fb6",
+                animation: "votesMapSpin 0.8s linear infinite",
+              }}
+            />
+            <span>Loading map data...</span>
+          </div>
+        </div>
+      )}
       {elevationApproach !== "none" && !isScatterPlot && (
         <div
           style={{

@@ -4,15 +4,13 @@ import { ZoomOut, ZoomIn, X } from "lucide-react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DataTable } from "../VotesTable/DataTable.tsx";
-import { DataTableColumnHeader } from "../VotesTable/DataTableColumnHeader.tsx";
-import { DataTableCellNumeric } from "../VotesTable/DataTableCellNumeric.tsx";
 import { useElectionData } from "../../context/ElectionDataProvider.tsx";
 import { useSummaryPreferences } from "./PreferenceContext.tsx";
 import { numberFormat, numberFormatPercent, numberFormatRatio, RDIndicator, formatLastUpdated, getMostRecentDate } from "../../Utils.jsx";
 
 // import VotesByDateChart from "./VotesByDateChart.jsx";
 const VotesByDateChart = lazy(() => import("./VotesByDateChart.jsx"));
+const VoteModeTable = lazy(() => import("./VoteModeTable.jsx"));
 
 // const { Column } = Table;
 
@@ -215,37 +213,6 @@ export default function VoteSummary({
 }
 
 function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode }) {
-  const columnsVoteMode = [
-    {
-      id: "mode",
-      accessorKey: "mode",
-      meta: { title: "Vote Mode" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Vote Mode" />,
-      enableHiding: false,
-    },
-    {
-      id: `${race}##perR`,
-      accessorKey: "republican",
-      meta: { title: `${race?.republican} (R)` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta.title} />,
-      cell: ({ row }) => (
-        <DataTableCellNumeric>
-          {numberFormat.format(row.original?.republican)} ({numberFormatPercent.format(row.original?.perRepublican)})
-        </DataTableCellNumeric>
-      ),
-    },
-    {
-      id: `${race}##perD`,
-      accessorKey: "democratic",
-      meta: { title: `${race?.democratic} (D)` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta.title} />,
-      cell: ({ row }) => (
-        <DataTableCellNumeric>
-          {numberFormat.format(row.original?.democratic)} ({numberFormatPercent.format(row.original?.perDemocratic)})
-        </DataTableCellNumeric>
-      ),
-    },
-  ];
   return (
     <div>
       <div className="text-lg font-bold pt-6">
@@ -293,7 +260,9 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
           <br />
           <b>Result by Vote Method</b>
           <br />
-          <DataTable columns={columnsVoteMode} data={raceResult?.resultsByMode} initialSortColumn="mode" />
+          <Suspense fallback={<div>Loading table...</div>}>
+            <VoteModeTable race={race} resultsByMode={raceResult?.resultsByMode} />
+          </Suspense>
         </React.Fragment>
       )}
     </div>

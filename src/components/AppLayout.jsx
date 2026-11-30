@@ -1,9 +1,10 @@
-import React, { useState, Suspense } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { useParams, useSearch, useLocation, Link } from "@tanstack/react-router";
 import Navigation from "../Navigation.jsx";
 import WelcomeText from "../WelcomeText.jsx";
-import VoteMapOptions from "../views/VoteMapOptions.jsx";
 import VotesSummary from "../views/VotesSummary/index.jsx";
+
+const VoteMapOptions = lazy(() => import("../views/VoteMapOptions.jsx"));
 import { ElectionSelectionContextProvider } from "../context/ElectionSelectionContext.tsx";
 import { ElectionDataProvider } from "../context/ElectionDataProvider.tsx";
 import { ScatterPlotPreferenceContextProvider } from "../views/VotesScatter/PreferenceContext.tsx";
@@ -78,10 +79,10 @@ export default function AppLayout({ children }) {
 
   return (
     <ElectionSelectionContextProvider>
-      <ElectionDataProvider isCountyLevel={isCountyLevel} countyFilter={countyFilter}>
-        <MapsPreferenceContextProvider>
-          <ScatterPlotPreferenceContextProvider>
-            <SummaryPreferenceContextProvider>
+      <MapsPreferenceContextProvider>
+        <ScatterPlotPreferenceContextProvider>
+          <SummaryPreferenceContextProvider>
+            <ElectionDataProvider isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType}>
               <div className="container">
                 <header className="header bg-black py-2 px-5 h-auto top-0 bg-slate-950 text-white text-lg leading-5">
                   <nav className="mx-auto h-full flex items-center justify-between" aria-label="Global">
@@ -121,19 +122,19 @@ export default function AppLayout({ children }) {
                         </>
                       )}
                       {(showOptions || showWelcome) && (
-                        <>
+                        <Suspense fallback={null}>
                           <VoteMapOptions updateShowOptions={updateShowOptions} displayType={displayType} />
-                        </>
+                        </Suspense>
                       )}
                       {summaryComponent}
                     </div>
                   )}
                 </div>
               </div>
-            </SummaryPreferenceContextProvider>
-          </ScatterPlotPreferenceContextProvider>
-        </MapsPreferenceContextProvider>
-      </ElectionDataProvider>
+            </ElectionDataProvider>
+          </SummaryPreferenceContextProvider>
+        </ScatterPlotPreferenceContextProvider>
+      </MapsPreferenceContextProvider>
     </ElectionSelectionContextProvider>
   );
 }

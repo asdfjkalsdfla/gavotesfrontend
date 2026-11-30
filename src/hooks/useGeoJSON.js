@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 const fetchGeoJSON = async (geoJSONFile) => {
   const response = await fetch(`${import.meta.env.VITE_API_URL_BASE}${geoJSONFile}`);
@@ -8,8 +8,13 @@ const fetchGeoJSON = async (geoJSONFile) => {
   return response.json();
 };
 
-export const useGeoJSON = (geoJSONFile) => {
-  return useQuery({
+export const getGeoJSONFile = (countyFilter, isCountyLevel) => {
+  if (countyFilter) return `static/shapeFiles/GA_precincts_2022_${countyFilter}_simple.json`;
+  return isCountyLevel ? "static/shapeFiles/GA_counties_simple.json" : "static/shapeFiles/GA_precincts_simple_2022.json";
+};
+
+export const geoJSONQueryOptions = (geoJSONFile) =>
+  queryOptions({
     queryKey: ["geoJSON", geoJSONFile],
     queryFn: () => fetchGeoJSON(geoJSONFile),
     enabled: !!geoJSONFile,
@@ -18,4 +23,7 @@ export const useGeoJSON = (geoJSONFile) => {
     retry: 3,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
+
+export const useGeoJSON = (geoJSONFile) => {
+  return useQuery(geoJSONQueryOptions(geoJSONFile));
 };

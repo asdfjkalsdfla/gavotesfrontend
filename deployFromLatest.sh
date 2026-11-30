@@ -50,11 +50,16 @@ expire_old_assets() {
 
 expire_old_assets "s3://georgiavotesvisual-latest/assets"
 
-aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets --delete
-aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/index.html
+aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets \
+  --delete \
+  --cache-control "public, max-age=31536000, immutable" \
+  --metadata-directive REPLACE
+aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/index.html \
+  --cache-control "public, max-age=0, must-revalidate" \
+  --metadata-directive REPLACE
 # aws s3 sync s3://georgiavotesvisual-latest/static s3://georgiavotesvisual/static
 
 expire_old_assets "s3://georgiavotesvisual/assets"
 
-aws cloudfront create-invalidation --distribution-id EE4GWZ043VGRF --paths "/*"
+aws cloudfront create-invalidation --distribution-id EE4GWZ043VGRF --paths "/index.html"
 
