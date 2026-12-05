@@ -71,7 +71,7 @@ export default function VoteSummary({
   }, [resultSummary.lastUpdated, statewideResults.lastUpdated]);
 
   return (
-    <Card id="regionSummaryName">
+    <Card id="regionSummaryName" className="scroll-mt-[60px] md:scroll-mt-0">
       <CardHeader>
         <CardTitle className="text-2xl">
           {resultSummary.CTYNAME ? resultSummary.CTYNAME : "The State of Georgia"} {resultSummary.PRECINCT_N || ""}{" "}

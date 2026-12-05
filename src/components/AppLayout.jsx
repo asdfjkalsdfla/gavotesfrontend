@@ -11,7 +11,6 @@ import { ScatterPlotPreferenceContextProvider } from "../views/VotesScatter/Pref
 import { MapsPreferenceContextProvider } from "../views/VotesMap/PreferenceContext.tsx";
 import { SummaryPreferenceContextProvider } from "../views/VotesSummary/PreferenceContext.tsx";
 import { VoterSelectionProvider } from "../context/VoterSelectionContext.tsx";
-import "../VotesRoot.css";
 
 export default function AppLayout({ children }) {
   const location = useLocation();
@@ -83,23 +82,25 @@ export default function AppLayout({ children }) {
         <ScatterPlotPreferenceContextProvider>
           <SummaryPreferenceContextProvider>
             <ElectionDataProvider isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType}>
-              <div className="container">
-                <header className="header bg-black py-2 px-5 h-auto top-0 bg-slate-950 text-white text-lg leading-5">
+              <div className="grid grid-cols-[100vw] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
+                <header className="col-start-1 z-[999] bg-slate-950 py-2 px-5 h-auto top-0 text-white text-lg leading-5 [&_img]:inline [&_svg]:inline">
                   <nav className="mx-auto h-full flex items-center justify-between" aria-label="Global">
                     <div className="flex lg:flex-1">
-                      <Link to="/" className="headerLogoArea">
+                      <Link to="/" className="inline-flex items-center">
                         <span className="pr-3">
                           <img src="peach.webp" height="20px" width="20px" alt="Georgia peach logo" />
                         </span>
-                        Georgia Votes <span className="uppercase font-bold">Visual</span>
+                        <span>
+                          Georgia Votes <span className="uppercase font-bold">Visual</span>
+                        </span>
                       </Link>
                     </div>
 
                     <Navigation updateShowOptions={updateShowOptions} showOptions={showOptions} />
                   </nav>
                 </header>
-                <div className="pageGrid">
-                  <div className={displayType === "table" && !showOptions ? "full" : "one"}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
+                  <div className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
                     <VoterSelectionProvider
                       value={{
                         isCountyLevel,
@@ -115,7 +116,7 @@ export default function AppLayout({ children }) {
                     </VoterSelectionProvider>
                   </div>
                   {(displayType !== "table" || showOptions) && (
-                    <div className="two p-4">
+                    <div className="p-4 md:col-span-1 md:overflow-y-auto">
                       {showWelcome && (
                         <>
                           <WelcomeText updateShowWelcome={updateShowWelcome} />

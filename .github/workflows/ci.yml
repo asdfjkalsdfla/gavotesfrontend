@@ -17,7 +17,6 @@ jobs:
         with:
           runtime: "node@26.13.1"
       - run: pnpm run build
-      # - run: pnpm run buildESB
       - run: pnpm test
       - run: pnpm run check
         timeout-minutes: 5
@@ -37,11 +36,6 @@ jobs:
         with:
           name: build
           path: build/
-      - name: Archive Build Outputs ES Build
-        uses: actions/upload-artifact@v7
-        with:
-          name: esBuild
-          path: dist/
 
   deploy:
     needs: build

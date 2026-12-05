@@ -2,7 +2,6 @@
 import path from "path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
-// import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
@@ -51,11 +50,6 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/dist/**"],
     setupFiles: ["./src/setupTests.js"],
     testTimeout: 20000,
-    server: {
-      deps: {
-        inline: ["react-router"],
-      },
-    },
     // alias: [{ find: /^@deck.gl\/layers$/, replacement: "@deck.gl/layers/dist/esm" }],
   },
 });
