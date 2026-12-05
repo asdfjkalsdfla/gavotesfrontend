@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, lazy, Suspense, type ReactNode } from "react";
-import { useParams, useSearch, useLocation, Link } from "@tanstack/react-router";
+import { useParams, useSearch, useLocation, useNavigate } from "@tanstack/react-router";
 import Navigation from "./Navigation";
 import WelcomeText from "./WelcomeText";
 import VotesSummary from "@/views/VotesSummary";
@@ -10,7 +10,7 @@ import { ScatterPlotPreferenceContextProvider, useScatterPreference } from "@/vi
 import { MapsPreferenceContextProvider, useMapPreference } from "@/views/VotesMap/PreferenceContext";
 import { SummaryPreferenceContextProvider, useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext";
 import { ABSENTEE_METRICS, DEMOGRAPHIC_METRICS } from "@/config/metrics";
-import { decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
+import { buildViewPath, decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
 
 const VoteMapOptions = lazy(() => import("@/views/VoteMapOptions"));
 
@@ -49,6 +49,7 @@ function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, childre
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const params = useParams({ strict: false });
   const search = useSearch({ strict: false });
 
@@ -73,6 +74,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     if (elementRegionSummary) elementRegionSummary.scrollIntoView(true);
   }, []);
 
+  const handleClearCountyFilter = useCallback(() => {
+    updateActiveSelectionState(null);
+    updateIsCountyLevel(true);
+    updateUserHasSetLevel(true);
+    void navigate({ to: buildViewPath(displayType), search: true });
+  }, [displayType, navigate]);
+
   const [showOptions, updateShowOptions] = useState(false);
   const [showWelcome, updateShowWelcome] = useState(showWelcomeOnLoad);
 
@@ -95,23 +103,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <SummaryPreferenceContextProvider>
             <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType}>
               <VoterSelectionProvider value={selectionContextValue} activeHover={activeHover} updateActiveHover={updateActiveHover}>
-                <div className="grid grid-cols-[100vw] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
-                  <header className="col-start-1 z-[999] bg-slate-950 py-2 px-5 h-auto top-0 text-white text-lg leading-5 [&_img]:inline [&_svg]:inline">
-                    <nav className="mx-auto h-full flex items-center justify-between" aria-label="Global">
-                      <div className="flex lg:flex-1">
-                        <Link to="/" search={true} className="inline-flex items-center">
-                          <span className="pr-3">
-                            <img src="/peach.webp" height="20px" width="20px" alt="Georgia peach logo" />
-                          </span>
-                          <span>
-                            Georgia Votes <span className="uppercase font-bold">Visual</span>
-                          </span>
-                        </Link>
-                      </div>
-
-                      <Navigation updateShowOptions={updateShowOptions} showOptions={showOptions} />
-                    </nav>
-                  </header>
+                <div className="grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
+                  <Navigation
+                    displayType={displayType}
+                    showOptions={showOptions}
+                    updateShowOptions={updateShowOptions}
+                    onClearCountyFilter={handleClearCountyFilter}
+                  />
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
                     <div className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
                       {children}
