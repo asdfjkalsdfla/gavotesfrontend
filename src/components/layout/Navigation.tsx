@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useSearch, useParams, Link } from "@tanstack/react-router";
 import { buildViewPath, decodeCountyParam } from "@/lib/routes";
-// import { SettingOutlined, MenuOutlined, TableOutlined, DotChartOutlined, GlobalOutlined } from "@ant-design/icons";
 import {
   SlidersHorizontal as SettingOutlined,
   Menu as MenuOutlined,
@@ -10,7 +9,12 @@ import {
   Globe as GlobalOutlined,
 } from "lucide-react";
 
-export default function Navigation({ updateShowOptions, showOptions }) {
+interface NavigationProps {
+  updateShowOptions: (show: boolean) => void;
+  showOptions: boolean;
+}
+
+export default function Navigation({ updateShowOptions, showOptions }: NavigationProps) {
   const [showMenuOnMobile, updateShowMenu] = useState(false);
 
   const toggleMenuShown = () => {
@@ -48,7 +52,7 @@ const navItemClass = "block text-white text-left py-2 w-[90vw] text-base mx-auto
 const navLinkClass =
   "text-gray-300 hover:bg-gray-700 hover:text-white rounded-md px-3 py-2 text-sm font-medium cursor-pointer w-full text-left flex items-center";
 
-function NavMenu({ updateShowOptions, showOptions }) {
+function NavMenu({ updateShowOptions, showOptions }: NavigationProps) {
   const search = useSearch({ strict: false });
   const params = useParams({ strict: false });
   const countyFilter = decodeCountyParam(params.county);

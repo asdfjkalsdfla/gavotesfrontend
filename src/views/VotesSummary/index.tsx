@@ -1,34 +1,29 @@
-import React, { useMemo, lazy, Suspense } from "react";
-// import { Table } from "antd";
+import { useMemo, lazy, Suspense } from "react";
 import { ZoomOut, ZoomIn, X } from "lucide-react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useElectionData } from "@/context/ElectionDataProvider.tsx";
-import { useActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext.tsx";
-import { useSummaryPreferences } from "./PreferenceContext.tsx";
+import { useElectionData } from "@/context/ElectionDataProvider";
+import { useActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext";
+import { useSummaryPreferences } from "./PreferenceContext";
 import { numberFormat, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
 import { buildViewPath, getDisplayTypeFromPathname } from "@/lib/routes";
 import { RDIndicator } from "@/components/RDIndicator";
+import type ElectionResult from "@/lib/electionResults/ElectionResult";
+import type ElectionResultComparison from "@/lib/electionResults/ElectionResultComparison";
+import type { ElectionRace } from "@/lib/electionResults/types";
 
-// import VotesByDateChart from "./VotesByDateChart.jsx";
-const VotesByDateChart = lazy(() => import("./VotesByDateChart.jsx"));
-const VoteModeTable = lazy(() => import("./VoteModeTable.jsx"));
+const VotesByDateChart = lazy(() => import("./VotesByDateChart"));
+const VoteModeTable = lazy(() => import("./VoteModeTable"));
 
-// const { Column } = Table;
+interface VoteSummaryProps {
+  countyFilter: string | null;
+}
 
-// const numberFormatInteger = new Intl.NumberFormat('en-us', options1);
-
-export default function VoteSummary({ countyFilter }) {
+export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    activeSelection,
-    updateActiveSelection,
-    isCountyLevel,
-    updateIsCountyLevel,
-    updateUserHasSetLevel,
-  } = useVoterSelectionContext();
+  const { activeSelection, updateActiveSelection, isCountyLevel, updateIsCountyLevel, updateUserHasSetLevel } = useVoterSelectionContext();
   const activeHover = useActiveHover();
 
   const {
@@ -43,16 +38,19 @@ export default function VoteSummary({ countyFilter }) {
     isError,
     error,
   } = useElectionData();
-  const { showVoteMode, showAbsentee, showDemographics } = useSummaryPreferences();
+  const summaryPrefs = useSummaryPreferences();
+  const showVoteMode = summaryPrefs?.showVoteMode ?? false;
+  const showAbsentee = summaryPrefs?.showAbsentee ?? false;
+  const showDemographics = summaryPrefs?.showDemographics ?? false;
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
+
   const resultSummary = useMemo(() => {
-    const source = activeHover || activeSelection; // use the hover value o/w use the selection
-    if (source && source.properties) return source.properties; // if we have the actual object use it
-    if (source && locationResults.has(source)) return locationResults.get(source); // pull the data from the current level displayed
-    if (source && countyResults.has(source)) return countyResults.get(source);
-    if (countyFilter && countyResults.has(countyFilter)) return countyResults.get(countyFilter); // if filtered to a county use that total
-    return statewideResults; // if no selection and no filter, use the statewide total
+    const source = activeHover || activeSelection;
+    if (source && locationResults.has(source)) return locationResults.get(source)!;
+    if (source && countyResults.has(source)) return countyResults.get(source)!;
+    if (countyFilter && countyResults.has(countyFilter)) return countyResults.get(countyFilter)!;
+    return statewideResults;
   }, [activeHover, activeSelection, countyFilter, locationResults, countyResults, statewideResults]);
 
   const lastUpdatedDisplay = useMemo(() => {
@@ -73,21 +71,18 @@ export default function VoteSummary({ countyFilter }) {
         <CardTitle className="text-2xl">
           {resultSummary.CTYNAME ? resultSummary.CTYNAME : "The State of Georgia"} {resultSummary.PRECINCT_N || ""}{" "}
           {activeSelection && activeSelection === resultSummary.id && (
-            <span style={{ float: "right" }}>
+            <span className="float-right">
               <Button
                 className="h-6 w-6"
-                variant="none"
+                variant="ghost"
                 size="icon"
                 onClick={() => {
                   const newSelection = resultSummary.PRECINCT_N && countyFilter ? resultSummary.CTYNAME : null;
                   updateActiveSelection(newSelection);
-                  // Navigate based on the selection level while preserving search params
                   if (resultSummary.PRECINCT_N && countyFilter) {
-                    // Going from precinct to county level
-                    navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
+                    void navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
                   } else {
-                    // Going to state level
-                    navigate({ to: buildViewPath(displayType), search: true });
+                    void navigate({ to: buildViewPath(displayType), search: true });
                   }
                 }}
               >
@@ -105,30 +100,30 @@ export default function VoteSummary({ countyFilter }) {
               <div>
                 <Button
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => {
                     if (resultSummary.CTYNAME) {
-                      navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
+                      void navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
                     }
                     updateIsCountyLevel(false);
                     updateUserHasSetLevel(true);
                   }}
                 >
-                  <ZoomIn className="ml-2 mr-2 h-2 w-2" />
+                  <ZoomIn className="ml-2 mr-2 h-3 w-3" />
                   <span className="mr-2">Precinct Level</span>
                 </Button>
               </div>
             ) : (
               <Button
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={() => {
-                  navigate({ to: buildViewPath(displayType), search: true });
+                  void navigate({ to: buildViewPath(displayType), search: true });
                   updateIsCountyLevel(true);
                   updateUserHasSetLevel(true);
                 }}
               >
-                <ZoomOut className="ml-2 mr-2 h-2 w-2" />
+                <ZoomOut className="ml-2 mr-2 h-3 w-3" />
                 <span className="mr-2">County Level</span>
               </Button>
             )}
@@ -139,20 +134,19 @@ export default function VoteSummary({ countyFilter }) {
             <div className="text-lg font-bold pt-6">Absentee Ballots</div>
             <div className="grid grid-cols-[6fr_4fr] w-full items-center gap-1.5 p-2">
               <div>Accepted {absenteeElectionCurrentLabel}</div>
-              <div className="text-right">{numberFormat.format(resultSummary?.absenteeCurrent?.totalAbsenteeVotes)}</div>
+              <div className="text-right">{numberFormat.format(resultSummary?.absenteeCurrent?.totalAbsenteeVotes ?? 0)}</div>
               <div>Accepted at Same Date in {absenteeElectionBaseLabel}</div>
               <div className="text-right">
                 {numberFormat.format(
-                  resultSummary?.absenteeBallotComparison?.previousVotesSameDay ??
-                    resultSummary?.absenteeBase?.absenteeVotesAsOfCurrentDate,
+                  resultSummary?.absenteeBallotComparison?.previousVotesSameDay ?? resultSummary?.absenteeBase?.absenteeVotesAsOfCurrentDate ?? 0,
                 )}
               </div>
               <div>vs. Same Day</div>
-              <div className="text-right">{numberFormatRatio.format(resultSummary?.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay)}</div>
+              <div className="text-right">{numberFormatRatio.format(resultSummary?.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay ?? 0)}</div>
               <div>Total Accepted in {absenteeElectionBaseLabel}</div>
-              <div className="text-right">{numberFormat.format(resultSummary?.absenteeBase?.totalAbsenteeVotes)}</div>
+              <div className="text-right">{numberFormat.format(resultSummary?.absenteeBase?.totalAbsenteeVotes ?? 0)}</div>
               <div>% of Total</div>
-              <div className="text-right">{numberFormatRatio.format(resultSummary?.absenteeBallotComparison?.turnoutAbsenteeBallots)}</div>
+              <div className="text-right">{numberFormatRatio.format(resultSummary?.absenteeBallotComparison?.turnoutAbsenteeBallots ?? 0)}</div>
             </div>
           </div>
         )}
@@ -165,20 +159,20 @@ export default function VoteSummary({ countyFilter }) {
         {resultSummary.electionResultsComparison && (
           <ElectionResultSummary race={previousElectionRace} raceResult={resultSummary?.electionResultsBase} showVoteMode={showVoteMode} />
         )}
-        {showDemographics && resultSummary?.demographics?.whitePer > 0 && (
+        {showDemographics && (resultSummary?.demographics?.whitePer ?? 0) > 0 && resultSummary.demographics && (
           <>
             <div className="text-lg font-bold pt-6">Demographics of 2020 Registered Voters</div>
             <div className="grid grid-cols-[6fr_4fr] w-full items-center gap-1.5 p-2">
               <div>White (not hispanic)</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.whitePer)}</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.whitePer ?? 0)}</div>
               <div>Black</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.blackPer)}</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.blackPer ?? 0)}</div>
               <div>Asian</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.asianPer)}</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.asianPer ?? 0)}</div>
               <div>Hispanic</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.hispanicPer)}</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.hispanicPer ?? 0)}</div>
               <div>Unknown</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.otherPer)}</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.otherPer ?? 0)}</div>
             </div>
           </>
         )}
@@ -204,7 +198,14 @@ export default function VoteSummary({ countyFilter }) {
   );
 }
 
-function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode }) {
+interface ElectionResultSummaryProps {
+  race: ElectionRace | undefined;
+  raceResult: ElectionResult | undefined;
+  raceComparison?: ElectionResultComparison;
+  showVoteMode: boolean;
+}
+
+function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode }: ElectionResultSummaryProps) {
   return (
     <div>
       <div className="text-lg font-bold pt-6">
@@ -213,32 +214,25 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
       <div className="grid grid-cols-[6fr_4fr] items-center gap-1.5 p-2">
         <div>{race?.republican} (R)</div>
         <div className="text-right">
-          {numberFormat.format(raceResult?.republican)} ({numberFormatPercent.format(raceResult?.perRepublican)})
+          {numberFormat.format(raceResult?.republican ?? 0)} ({numberFormatPercent.format(raceResult?.perRepublican ?? 0)})
         </div>
         <div>{race?.democratic} (D)</div>
         <div className="text-right">
-          {numberFormat.format(raceResult?.democratic)} ({numberFormatPercent.format(raceResult?.perDemocratic)})
+          {numberFormat.format(raceResult?.democratic ?? 0)} ({numberFormatPercent.format(raceResult?.perDemocratic ?? 0)})
         </div>
         <div>Vote Margin</div>
         <div className="text-right">
-          <RDIndicator value={raceResult?.marginDemocratic} /> {numberFormat.format(Math.abs(raceResult?.marginRepublican))} (
-          {numberFormatPercent.format(Math.abs(raceResult?.marginPerRepublican))})
+          <RDIndicator value={raceResult?.marginDemocratic} /> {numberFormat.format(Math.abs(raceResult?.marginRepublican ?? 0))} (
+          {numberFormatPercent.format(Math.abs(raceResult?.marginPerRepublican ?? 0))})
         </div>
         {raceComparison && (
           <>
             <div>Swing (Shift in R/D %)</div>
             <div className="text-right">
-              <RDIndicator value={raceComparison.perShiftDemocratic} /> {numberFormatPercent.format(Math.abs(raceComparison?.perShiftDemocratic))}
+              <RDIndicator value={raceComparison.perShiftDemocratic} /> {numberFormatPercent.format(Math.abs(raceComparison.perShiftDemocratic ?? 0))}
             </div>
             <div>% of Previous Turnout</div>
-            <div className="text-right">{numberFormatPercent.format(raceComparison?.totalVotesPercent)}</div>
-            {/* <Descriptions.Item label="R/D % of Previous Turnout">{numberFormatPercent.format(resultSummary.electionResultsComparison?.totalVotesRDPercent)}</Descriptions.Item>
-                <Descriptions.Item label="D % of Previous Turnout">{numberFormatPercent.format(resultSummary.electionResultsComparison?.totalVotesDemocraticPercent)}</Descriptions.Item>
-                <Descriptions.Item label="R % of Previous Turnout">{numberFormatPercent.format(resultSummary.electionResultsComparison?.totalVotesRepublicanPercent)}</Descriptions.Item> */}
-            {/* <Descriptions.Item label="Shift in Vote Margin">
-              {RDIndicator(resultSummary.electionResultsComparison.voteShiftDemocratic)}{" "}
-              {numberFormat.format(Math.abs(resultSummary.electionResultsComparison.voteShiftDemocratic))}
-            </Descriptions.Item> */}
+            <div className="text-right">{numberFormatPercent.format(raceComparison.totalVotesPercent)}</div>
             <div>Shift in Vote Margin (normalized)</div>
             <div className="text-right">
               <RDIndicator value={raceComparison.voteShiftDemocraticNormalized} /> {numberFormat.format(Math.abs(raceComparison.voteShiftDemocraticNormalized))}
@@ -247,7 +241,7 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
         )}
       </div>
       {showVoteMode && (
-        <React.Fragment>
+        <>
           <br />
           <br />
           <b>Result by Vote Method</b>
@@ -255,7 +249,7 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
           <Suspense fallback={<div>Loading table...</div>}>
             <VoteModeTable race={race} resultsByMode={raceResult?.resultsByMode} />
           </Suspense>
-        </React.Fragment>
+        </>
       )}
     </div>
   );

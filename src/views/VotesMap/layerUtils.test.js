@@ -4,7 +4,7 @@ import {
   createScatterPlotLayer,
   createStandardGeoLayer,
   createMapLayers,
-} from "./layerUtils.js";
+} from "./layerUtils";
 
 describe("layerUtils - shouldUseScatterPlot", () => {
   it("identifies scatter plot approaches correctly", () => {

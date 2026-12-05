@@ -1,20 +1,27 @@
-import React, { useState, useCallback, useMemo, lazy, Suspense } from "react";
+import { useState, useCallback, useMemo, lazy, Suspense, type ReactNode } from "react";
 import { useParams, useSearch, useLocation, Link } from "@tanstack/react-router";
-import Navigation from "@/Navigation.jsx";
-import WelcomeText from "@/WelcomeText.jsx";
-import VotesSummary from "@/views/VotesSummary/index.jsx";
-import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext.tsx";
-import { ElectionDataProvider } from "@/context/ElectionDataProvider.tsx";
-import { VoterSelectionProvider } from "@/context/VoterSelectionContext.tsx";
-import { ScatterPlotPreferenceContextProvider, useScatterPreference } from "@/views/VotesScatter/PreferenceContext.tsx";
-import { MapsPreferenceContextProvider, useMapPreference } from "@/views/VotesMap/PreferenceContext.tsx";
-import { SummaryPreferenceContextProvider, useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext.tsx";
+import Navigation from "./Navigation";
+import WelcomeText from "./WelcomeText";
+import VotesSummary from "@/views/VotesSummary";
+import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
+import { ElectionDataProvider } from "@/context/ElectionDataProvider";
+import { VoterSelectionProvider } from "@/context/VoterSelectionContext";
+import { ScatterPlotPreferenceContextProvider, useScatterPreference } from "@/views/VotesScatter/PreferenceContext";
+import { MapsPreferenceContextProvider, useMapPreference } from "@/views/VotesMap/PreferenceContext";
+import { SummaryPreferenceContextProvider, useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext";
 import { ABSENTEE_METRICS, DEMOGRAPHIC_METRICS } from "@/config/metrics";
-import { decodeCountyParam, getDisplayTypeFromPathname } from "@/lib/routes";
+import { decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
 
-const VoteMapOptions = lazy(() => import("@/views/VoteMapOptions.jsx"));
+const VoteMapOptions = lazy(() => import("@/views/VoteMapOptions"));
 
-function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, children }) {
+interface DashboardDataBridgeProps {
+  isCountyLevel: boolean;
+  countyFilter: string | null;
+  displayType: DisplayType;
+  children: ReactNode;
+}
+
+function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, children }: DashboardDataBridgeProps) {
   const mapPrefs = useMapPreference();
   const scatterPrefs = useScatterPreference();
   const summaryPrefs = useSummaryPreferences();
@@ -40,7 +47,7 @@ function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, childre
   );
 }
 
-export default function AppLayout({ children }) {
+export default function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const params = useParams({ strict: false });
   const search = useSearch({ strict: false });
@@ -55,12 +62,12 @@ export default function AppLayout({ children }) {
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
 
-  const [activeHover, updateActiveHover] = useState(null);
-  const [activeSelection, updateActiveSelectionState] = useState(countyFilter);
+  const [activeHover, updateActiveHover] = useState<string | null>(null);
+  const [activeSelection, updateActiveSelectionState] = useState<string | null>(countyFilter);
   const [userHasSetLevel, updateUserHasSetLevel] = useState(!isCountyLevelInitial);
   const [isCountyLevel, updateIsCountyLevel] = useState(isCountyLevelInitial);
 
-  const updateActiveSelection = useCallback((selection) => {
+  const updateActiveSelection = useCallback((selection: string | null) => {
     updateActiveSelectionState(selection);
     const elementRegionSummary = document.getElementById("regionSummaryName");
     if (elementRegionSummary) elementRegionSummary.scrollIntoView(true);

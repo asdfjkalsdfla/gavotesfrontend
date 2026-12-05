@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Papa from "papaparse";
-
 import { ChevronsUpDown, ArrowUpDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandList, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
@@ -8,20 +7,45 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { tableFeatures, useTable, rowSortingFeature, createSortedRowModel } from "@tanstack/react-table";
+import { tableFeatures, useTable, rowSortingFeature, createSortedRowModel, type ColumnDef, type SortingState } from "@tanstack/react-table";
 
 const features = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
 });
 
+type MatchTableFeatures = typeof features;
+
+interface PrecinctMappingRow {
+  county: string;
+  precinct: string;
+  mapPrecinctName: string;
+  electionResultsPrecinctName: string;
+  score: number;
+}
+
+interface ShapePrecinctProperties {
+  CTYNAME: string;
+  PRECINCT_I: string;
+  PRECINCT_N: string;
+}
+
+interface ShapePrecinctFeature {
+  properties: ShapePrecinctProperties;
+}
+
+interface ComboboxOption {
+  value: string;
+  label: string;
+}
+
 export default function PrecinctsResultToShapeMatch() {
-  const [counties, updateCounties] = useState([]);
-  const [countiesNoMatch, updateCountiesNoMatch] = useState([]);
-  const [shapePrecincts, updateShapesPrecincts] = useState(new Map());
-  const [electionResultsPrecinctsToShapeMap, updateElectionResultsPrecinctsToShapeMap] = useState(new Map());
-  const [electionResultNoMatch, updateElectionsNoMatch] = useState();
-  const [manualElectionResultsPrecinctsToShapeMap, updateManualElectionResultsPrecinctsToShapeMap] = useState();
+  const [counties, updateCounties] = useState<string[]>([]);
+  const [countiesNoMatch, updateCountiesNoMatch] = useState<string[]>([]);
+  const [shapePrecincts, updateShapesPrecincts] = useState<Map<string, ShapePrecinctFeature>>(new Map());
+  const [electionResultsPrecinctsToShapeMap, updateElectionResultsPrecinctsToShapeMap] = useState<Map<string, PrecinctMappingRow>>(new Map());
+  const [electionResultNoMatch, updateElectionsNoMatch] = useState<PrecinctMappingRow[]>();
+  const [manualElectionResultsPrecinctsToShapeMap, updateManualElectionResultsPrecinctsToShapeMap] = useState<Map<string, PrecinctMappingRow>>();
 
   useEffect(() => {
     const loadData = async () => {
@@ -35,67 +59,58 @@ export default function PrecinctsResultToShapeMatch() {
         console.log("ERROR loading data file");
         return;
       }
-      const [geoJSON, precinctResultsMapCSV, manualPrecinctResultsMapCSV] = await Promise.all([
+      const [geoJSON, precinctResultsMapCSV, manualPrecinctResultsMapCSV] = (await Promise.all([
         responseShape.json(),
         responsePrecinctsMap.text(),
         responsePrecinctMapManual.text(),
-      ]);
+      ])) as [{ features: ShapePrecinctFeature[] }, string, string];
 
-      /// ///////////////////////////////////////////////////////
-      // Filter to just the results where we don't match
-      /// ///////////////////////////////////////////////////////
-
-      // Use a hash map for the look ups
-      const electionPrecinctMap = new Map();
-      const precinctResultsMap = Papa.parse(precinctResultsMapCSV, { header: true });
+      const electionPrecinctMap = new Map<string, PrecinctMappingRow>();
+      const precinctResultsMap = Papa.parse<PrecinctMappingRow>(precinctResultsMapCSV, { header: true });
       precinctResultsMap.data.forEach((precinct) => {
         electionPrecinctMap.set(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase(), precinct);
       });
       updateElectionResultsPrecinctsToShapeMap(electionPrecinctMap);
 
-      const shapePrecinctMap = new Map();
+      const shapePrecinctMap = new Map<string, ShapePrecinctFeature>();
       geoJSON.features.forEach((precinct) => shapePrecinctMap.set(`${precinct.properties.CTYNAME}_${precinct.properties.PRECINCT_I}`.toUpperCase(), precinct));
       updateShapesPrecincts(shapePrecinctMap);
 
-      // find where they don't exist
-      const electionNoMatch = [];
+      const electionNoMatch: PrecinctMappingRow[] = [];
       electionPrecinctMap.forEach((precinct, id) => {
-        if (precinct.score < 90) electionNoMatch.push(electionPrecinctMap.get(id));
+        if (Number(precinct.score) < 90) {
+          const match = electionPrecinctMap.get(id);
+          if (match) electionNoMatch.push(match);
+        }
       });
       updateElectionsNoMatch(electionNoMatch);
 
-      const manualPrecinctResultsMappingMap = new Map();
-      const manualPrecinctResults = Papa.parse(manualPrecinctResultsMapCSV, { header: true });
+      const manualPrecinctResultsMappingMap = new Map<string, PrecinctMappingRow>();
+      const manualPrecinctResults = Papa.parse<PrecinctMappingRow>(manualPrecinctResultsMapCSV, { header: true });
       manualPrecinctResults.data.forEach((precinct) => {
         const id = `${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase();
         manualPrecinctResultsMappingMap.set(id, precinct);
-        electionPrecinctMap.set(id, precinct); // in case these aren't in sync
+        electionPrecinctMap.set(id, precinct);
       });
       updateManualElectionResultsPrecinctsToShapeMap(manualPrecinctResultsMappingMap);
 
-      // pull the counties from the election results
-      const countiesNoMatchSet = new Set();
+      const countiesNoMatchSet = new Set<string>();
       electionNoMatch.forEach((precinct) => countiesNoMatchSet.add(precinct.county));
-      const countiesNoMatch = [...countiesNoMatchSet.values()].sort();
-      updateCountiesNoMatch(countiesNoMatch);
+      updateCountiesNoMatch([...countiesNoMatchSet.values()].sort());
 
-      // all
-      const countiesSet = new Set();
+      const countiesSet = new Set<string>();
       geoJSON.features.forEach((precinct) => countiesSet.add(precinct.properties.CTYNAME));
-      let counties = [...countiesSet.values()].sort();
-      counties = counties.filter((county) => {
-        return county && county.length > 0;
-      });
-      updateCounties(counties);
+      const sortedCounties = [...countiesSet.values()].sort().filter((county) => county && county.length > 0);
+      updateCounties(sortedCounties);
     };
 
-    loadData();
+    void loadData();
   }, []);
 
   const [showAllCounties, updateShowAllCounties] = useState(false);
-  const countyOptions = useMemo(() => {
-    const countiesToUses = showAllCounties ? counties : countiesNoMatch;
-    return countiesToUses.map((county) => ({ value: county, label: county }));
+  const countyOptions = useMemo<ComboboxOption[]>(() => {
+    const countiesToUse = showAllCounties ? counties : countiesNoMatch;
+    return countiesToUse.map((county) => ({ value: county, label: county }));
   }, [counties, countiesNoMatch, showAllCounties]);
 
   const [selectedCounty, updateSelectedCounty] = useState("APPLING");
@@ -103,7 +118,7 @@ export default function PrecinctsResultToShapeMatch() {
   const electionPrecinctsInSelectedCounty = useMemo(() => {
     if (!selectedCounty || !electionResultsPrecinctsToShapeMap) return [];
     return [...electionResultsPrecinctsToShapeMap.values()]
-      .filter((precinct) => precinct.county.toUpperCase() === selectedCounty.toUpperCase())
+      .filter((precinct) => precinct.county?.toUpperCase() === selectedCounty.toUpperCase())
       .sort((a, b) => (a.electionResultsPrecinctName > b.electionResultsPrecinctName ? 1 : -1));
   }, [electionResultsPrecinctsToShapeMap, selectedCounty]);
 
@@ -116,11 +131,11 @@ export default function PrecinctsResultToShapeMatch() {
   }, [selectedCounty, shapePrecincts]);
 
   const { mapPrecinctsNotSelectedInCounty, mapPrecinctsSelectedMultipleTimesInCounty } = useMemo(() => {
-    const tmpPrecinctsMapNotUsed = [];
-    const tmpPrecinctsMapUsedMulti = [];
+    const tmpPrecinctsMapNotUsed: ShapePrecinctProperties[] = [];
+    const tmpPrecinctsMapUsedMulti: ShapePrecinctProperties[] = [];
     mapPrecinctsInSelectedCounty.forEach((shapePrecinct) => {
       const shapesInElectionMap = electionPrecinctsInSelectedCounty.filter(
-        (electionToMapRecord) => electionToMapRecord.precinct.toUpperCase() === shapePrecinct.PRECINCT_I,
+        (electionToMapRecord) => electionToMapRecord.precinct?.toUpperCase() === shapePrecinct.PRECINCT_I,
       );
       if (shapesInElectionMap.length === 0) tmpPrecinctsMapNotUsed.push(shapePrecinct);
       if (shapesInElectionMap.length > 1) tmpPrecinctsMapUsedMulti.push(shapePrecinct);
@@ -133,7 +148,7 @@ export default function PrecinctsResultToShapeMatch() {
 
   const [showCSVOutputs] = useState(true);
 
-  const convertToCSV = (manualData) => {
+  const convertToCSV = (manualData: Map<string, PrecinctMappingRow>) => {
     let csv = "county,precinct,mapPrecinctName,electionResultsPrecinctName,score\n";
     manualData.forEach((value) => {
       csv = `${csv}${value.county},${value.precinct},${value.mapPrecinctName},${value.electionResultsPrecinctName},${value.score}\n`;
@@ -141,9 +156,8 @@ export default function PrecinctsResultToShapeMatch() {
     return csv;
   };
 
-  const precinctOptions = useMemo(
+  const precinctOptions = useMemo<ComboboxOption[]>(
     () =>
-      mapPrecinctsInSelectedCounty &&
       mapPrecinctsInSelectedCounty.map((precinctShape) => ({
         value: precinctShape.PRECINCT_I,
         label: `${precinctShape.PRECINCT_N} (${precinctShape.PRECINCT_I})`,
@@ -151,46 +165,40 @@ export default function PrecinctsResultToShapeMatch() {
     [mapPrecinctsInSelectedCounty],
   );
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<MatchTableFeatures, PrecinctMappingRow>[]>(
     () => [
       {
-        header: ({ column }) => {
-          return (
-            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-              Election Precinct Name
-              <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
-          );
-        },
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+            Election Precinct Name
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        ),
         accessorKey: "electionResultsPrecinctName",
       },
       {
-        header: ({ column }) => {
-          return (
-            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-              Match Score
-              <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
-          );
-        },
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+            Match Score
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        ),
         accessorKey: "score",
       },
       {
-        header: ({ column }) => {
-          return (
-            <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-              Manual
-              <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
-          );
-        },
-        accessorKey: "man",
+        id: "man",
+        header: ({ column }) => (
+          <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+            Manual
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        ),
         cell: ({ row }) => {
           const precinct = row.original;
           return (
             <Checkbox
-              checked={manualElectionResultsPrecinctsToShapeMap.has(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase())}
-              enabled={false}
+              checked={Boolean(manualElectionResultsPrecinctsToShapeMap?.has(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase()))}
+              disabled
             />
           );
         },
@@ -200,17 +208,12 @@ export default function PrecinctsResultToShapeMatch() {
         accessorKey: "precinct",
         cell: ({ row }) => {
           const precinct = row.original;
+          const key = `${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase();
           return (
             <Combobox
-              id={`${precinct.county}_${precinct.precinct}`}
-              style={{ width: "400px" }}
-              value={
-                manualElectionResultsPrecinctsToShapeMap.has(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase())
-                  ? manualElectionResultsPrecinctsToShapeMap.get(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase()).precinct
-                  : electionResultsPrecinctsToShapeMap.get(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase())?.precinct
-              }
+              value={manualElectionResultsPrecinctsToShapeMap?.get(key)?.precinct ?? electionResultsPrecinctsToShapeMap.get(key)?.precinct ?? ""}
               onValueChange={(value) => {
-                const recordMap = {
+                const recordMap: PrecinctMappingRow = {
                   county: precinct.county,
                   precinct: value,
                   mapPrecinctName: "TODO",
@@ -218,8 +221,8 @@ export default function PrecinctsResultToShapeMatch() {
                   score: 85,
                 };
                 const newMap = new Map(manualElectionResultsPrecinctsToShapeMap);
-                newMap.set(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase(), recordMap);
-                electionResultsPrecinctsToShapeMap.set(`${precinct.county}_${precinct.electionResultsPrecinctName}`.toUpperCase(), recordMap);
+                newMap.set(key, recordMap);
+                electionResultsPrecinctsToShapeMap.set(key, recordMap);
                 updateManualElectionResultsPrecinctsToShapeMap(newMap);
               }}
               options={precinctOptions}
@@ -231,7 +234,7 @@ export default function PrecinctsResultToShapeMatch() {
     [manualElectionResultsPrecinctsToShapeMap, electionResultsPrecinctsToShapeMap, precinctOptions],
   );
 
-  const [sorting, setSorting] = React.useState([]);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
   const table = useTable({
     data: electionPrecinctsInSelectedCounty,
@@ -258,7 +261,7 @@ export default function PrecinctsResultToShapeMatch() {
       />
       <Checkbox
         onCheckedChange={(checked) => {
-          updateShowAllCounties(checked);
+          updateShowAllCounties(Boolean(checked));
         }}
         checked={showAllCounties}
       />{" "}
@@ -266,20 +269,18 @@ export default function PrecinctsResultToShapeMatch() {
       <br />
       <br />
       <b>Not Used:</b>{" "}
-      {mapPrecinctsNotSelectedInCounty &&
-        mapPrecinctsNotSelectedInCounty.map((shape) => (
-          <span key={shape.PRECINCT_N}>
-            {shape.PRECINCT_N} ({shape.PRECINCT_I}),{" "}
-          </span>
-        ))}
+      {mapPrecinctsNotSelectedInCounty.map((shape) => (
+        <span key={shape.PRECINCT_N}>
+          {shape.PRECINCT_N} ({shape.PRECINCT_I}),{" "}
+        </span>
+      ))}
       <br />
       <b>Used Multiple Times:</b>{" "}
-      {mapPrecinctsSelectedMultipleTimesInCounty &&
-        mapPrecinctsSelectedMultipleTimesInCounty.map((shape) => (
-          <span key={shape.PRECINCT_N}>
-            {shape.PRECINCT_N} ({shape.PRECINCT_I}),{" "}
-          </span>
-        ))}
+      {mapPrecinctsSelectedMultipleTimesInCounty.map((shape) => (
+        <span key={shape.PRECINCT_N}>
+          {shape.PRECINCT_N} ({shape.PRECINCT_I}),{" "}
+        </span>
+      ))}
       <br />
       <br />
       <div className="rounded-md border w-9/12">
@@ -287,9 +288,9 @@ export default function PrecinctsResultToShapeMatch() {
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return <TableHead key={header.id}>{header.isPlaceholder ? null : <table.FlexRender header={header} />}</TableHead>;
-                })}
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>{header.isPlaceholder ? null : <table.FlexRender header={header} />}</TableHead>
+                ))}
               </TableRow>
             ))}
           </TableHeader>
@@ -297,7 +298,7 @@ export default function PrecinctsResultToShapeMatch() {
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
+                  {row.getAllCells().map((cell) => (
                     <TableCell key={cell.id}>
                       <table.FlexRender cell={cell} />
                     </TableCell>
@@ -314,14 +315,19 @@ export default function PrecinctsResultToShapeMatch() {
           </TableBody>
         </Table>
       </div>
-      {showCSVOutputs && <textarea rows={4} cols={90} value={convertToCSV(manualElectionResultsPrecinctsToShapeMap)} />}
+      {showCSVOutputs && <textarea rows={4} cols={90} readOnly value={convertToCSV(manualElectionResultsPrecinctsToShapeMap)} />}
     </div>
   );
 }
 
-export function Combobox({ value, onValueChange, options }) {
-  const [open, setOpen] = React.useState(false);
-  // const [value, setValue] = React.useState(valueExternal);
+interface ComboboxProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: ComboboxOption[];
+}
+
+export function Combobox({ value, onValueChange, options }: ComboboxProps) {
+  const [open, setOpen] = useState(false);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -343,9 +349,8 @@ export function Combobox({ value, onValueChange, options }) {
                 <CommandItem
                   key={option.value}
                   value={option.value}
-                  // onSelect={(value) => console.log("Selected", value)}
-                  onSelect={(value) => {
-                    onValueChange(value);
+                  onSelect={(nextValue) => {
+                    onValueChange(nextValue);
                     setOpen(false);
                   }}
                 >

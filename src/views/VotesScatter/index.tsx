@@ -1,34 +1,59 @@
-import React, { useState, useMemo, useRef, useCallback, useLayoutEffect, useTransition } from "react";
+import { useState, useMemo, useRef, useCallback, useLayoutEffect, useTransition, type MouseEvent } from "react";
 import { scaleLinear, scaleSqrt } from "d3-scale";
 import { defineChart, dot, lineY } from "@tanstack/charts";
 import { findNearestPoint } from "@tanstack/charts/scene";
+import type { ChartScene } from "@tanstack/charts/types/core";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { Chart } from "@tanstack/react-charts";
 import { SimpleLinearRegression } from "ml-regression-simple-linear";
-import { useElectionData } from "../../context/ElectionDataProvider.tsx";
-import { useScatterPreference } from "./PreferenceContext.tsx";
+import { useElectionData } from "@/context/ElectionDataProvider";
+import { DEFAULT_SCATTER_X_AXIS, DEFAULT_SCATTER_Y_AXIS } from "@/config/defaults";
+import { useScatterPreference } from "./PreferenceContext";
 import { quantile } from "@/lib/math";
 import { formatMetricValue, getMetricLabel, getMetricValue } from "@/config/metrics";
 import "./VotesScatter.css";
 
-const MIN_ZOOM = 0.01; // minimum domain span when drag-zooming
-const DEFAULT_DOMAIN_X = null; // null means "infer domain from data"
-const HOVER_HIT_DISTANCE = 12; // scene pixels considered "on a dot"
-const MIN_DRAG_PX = 5; // minimum on-screen drag before a zoom box is shown
-
+const MIN_ZOOM = 0.01;
+const DEFAULT_DOMAIN_X: [number, number] | null = null;
+const HOVER_HIT_DISTANCE = 12;
+const MIN_DRAG_PX = 5;
 const FALLBACK_CHART_HEIGHT = 480;
 
-export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, updateActiveSelection }) {
+interface ScatterPoint {
+  id: string;
+  x: number;
+  y: number;
+  z: number | undefined;
+  county: string;
+  precinct: string | undefined;
+}
+
+interface DragBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface VotesScatterPlotProps {
+  isCountyLevel: boolean;
+  updateActiveHover: (hover: string | null) => void;
+  updateActiveSelection: (selection: string | null) => void;
+}
+
+export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, updateActiveSelection }: VotesScatterPlotProps) {
   const { locationResults } = useElectionData();
-  const { scatterXAxis, scatterYAxis } = useScatterPreference();
+  const scatterPrefs = useScatterPreference();
+  const scatterXAxis = scatterPrefs?.scatterXAxis ?? DEFAULT_SCATTER_X_AXIS;
+  const scatterYAxis = scatterPrefs?.scatterYAxis ?? DEFAULT_SCATTER_Y_AXIS;
   const [, startTransition] = useTransition();
 
-  const containerRef = useRef(null);
-  const sceneRef = useRef(null);
-  const svgRef = useRef(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<ChartScene | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   const data = useMemo(() => {
-    const pointsOnChart = [];
+    const pointsOnChart: ScatterPoint[] = [];
     let maxX = -Infinity;
     let minX = Infinity;
 
@@ -36,21 +61,20 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
       const x = getMetricValue(point, scatterXAxis);
       const y = getMetricValue(point, scatterYAxis);
       const z = point?.electionResultsCurrent?.totalVotes;
-      const id = key;
       if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) {
         maxX = maxX < x ? x : maxX;
         minX = minX > x ? x : minX;
-        pointsOnChart.push({ id, x, y, z, county: point?.CTYNAME, precinct: point?.PRECINCT_N });
+        pointsOnChart.push({ id: key, x, y, z, county: point?.CTYNAME, precinct: point?.PRECINCT_N });
       }
     });
 
     if (pointsOnChart.length === 0) {
       return {
-        pointsOnChart: [],
-        regressionLineData: [],
+        pointsOnChart: [] as ScatterPoint[],
+        regressionLineData: [] as Array<{ x: number; y: number }>,
         regIntercept: 0,
         regSlope: 0,
-        defaultDomainY: [0, 1],
+        defaultDomainY: [0, 1] as [number, number],
       };
     }
 
@@ -62,16 +86,19 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
       { x: maxX, y: regression.predict(maxX) },
       { x: minX, y: regression.predict(minX) },
     ];
-    const regIntercept = regression.intercept;
-    const regSlope = regression.slope;
-
     const [yMin, yMax] = quantile(
       pointsOnChart.map((point) => point.y),
       isCountyLevel ? [0, 1] : [0.01, 0.99],
     );
     const yPadding = Math.max((yMax - yMin) * 0.05, 0.01);
-    const defaultDomainY = [yMin - yPadding, yMax + yPadding];
-    return { pointsOnChart, regressionLineData, regIntercept, regSlope, defaultDomainY };
+    const defaultDomainY: [number, number] = [yMin - yPadding, yMax + yPadding];
+    return {
+      pointsOnChart,
+      regressionLineData,
+      regIntercept: regression.intercept,
+      regSlope: regression.slope,
+      defaultDomainY,
+    };
   }, [locationResults, isCountyLevel, scatterXAxis, scatterYAxis]);
 
   const [prevDataParams, setPrevDataParams] = useState({
@@ -80,7 +107,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     isCountyLevel,
     locationResults,
   });
-  const [customZoom, setCustomZoom] = useState(null);
+  const [customZoom, setCustomZoom] = useState<{ x: [number, number]; y: [number, number] } | null>(null);
 
   if (
     prevDataParams.scatterXAxis !== scatterXAxis ||
@@ -99,7 +126,6 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     setCustomZoom(null);
   }, []);
 
-  // measure the container so the chart can fill all available vertical space
   const [chartHeight, setChartHeight] = useState(FALLBACK_CHART_HEIGHT);
   useLayoutEffect(() => {
     const node = containerRef.current;
@@ -112,18 +138,17 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     return () => observer.disconnect();
   }, []);
 
-  // active drag-to-zoom box, in CSS pixels relative to the container
-  const [dragBox, setDragBox] = useState(null);
+  const [dragBox, setDragBox] = useState<DragBox | null>(null);
 
   const handleFocusChange = useCallback(
-    (point) => {
+    (point: { datum?: { id?: string } } | null) => {
       updateActiveHover(point?.datum?.id ?? null);
     },
     [updateActiveHover],
   );
 
   const handleSelect = useCallback(
-    (point) => {
+    (point: { datum?: { id?: string } } | null) => {
       if (point?.datum?.id !== undefined) {
         updateActiveSelection(point.datum.id);
       }
@@ -131,13 +156,12 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     [updateActiveSelection],
   );
 
-  const handleRender = useCallback(({ scene, svg }) => {
+  const handleRender = useCallback(({ scene, svg }: { scene: ChartScene; svg: SVGSVGElement }) => {
     sceneRef.current = scene;
     svgRef.current = svg;
   }, []);
 
-  // Converts a client (viewport) coordinate into scene-pixel coordinates
-  const toSceneCoords = useCallback((clientX, clientY) => {
+  const toSceneCoords = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
     const scene = sceneRef.current;
     if (!svg || !scene) return null;
@@ -149,24 +173,19 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     };
   }, []);
 
-  /**
-   * Two possible events:
-   * 1. Pressing down on a dot(data point) to select it (native click/select handles this)
-   * 2. Pressing down on the plot background to start a zoom-box drag
-   */
   const handlePointerDown = useCallback(
-    (e) => {
+    (e: MouseEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       const scene = sceneRef.current;
       const sceneCoords = toSceneCoords(e.clientX, e.clientY);
       if (scene && sceneCoords) {
         const hit = findNearestPoint(scene, sceneCoords.x, sceneCoords.y, HOVER_HIT_DISTANCE);
-        if (hit?.datum?.id !== undefined) {
-          // Let the native click/select behavior handle a dot click
+        if ((hit?.datum as { id?: string } | undefined)?.id !== undefined) {
           return;
         }
       }
-      const containerRect = containerRef.current.getBoundingClientRect();
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      if (!containerRect) return;
       const localX = e.clientX - containerRect.left;
       const localY = e.clientY - containerRect.top;
       setDragBox({ x1: localX, y1: localY, x2: localX, y2: localY });
@@ -174,40 +193,37 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     [toSceneCoords],
   );
 
-  const handlePointerMove = useCallback((e) => {
+  const handlePointerMove = useCallback((e: MouseEvent<HTMLDivElement>) => {
     setDragBox((prev) => {
       if (!prev) return prev;
-      const containerRect = containerRef.current.getBoundingClientRect();
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      if (!containerRect) return prev;
       const localX = e.clientX - containerRect.left;
       const localY = e.clientY - containerRect.top;
       return { ...prev, x2: localX, y2: localY };
     });
   }, []);
 
-  // When dragging stops, invert the pixel box into domain values and zoom
-  // Ignore if not enough of a drag
   const handlePointerUp = useCallback(() => {
     setDragBox((box) => {
       if (!box) return null;
       const scene = sceneRef.current;
       const svg = svgRef.current;
-      if (scene && svg && (Math.abs(box.x2 - box.x1) >= MIN_DRAG_PX || Math.abs(box.y2 - box.y1) >= MIN_DRAG_PX)) {
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      if (scene && svg && containerRect && (Math.abs(box.x2 - box.x1) >= MIN_DRAG_PX || Math.abs(box.y2 - box.y1) >= MIN_DRAG_PX)) {
         const rect = svg.getBoundingClientRect();
-        const containerRect = containerRef.current.getBoundingClientRect();
-        const toScene = (localX, localY) => ({
+        const toScene = (localX: number, localY: number) => ({
           x: ((localX + containerRect.left - rect.left) / rect.width) * scene.width,
           y: ((localY + containerRect.top - rect.top) / rect.height) * scene.height,
         });
         const c1 = toScene(box.x1, box.y1);
         const c2 = toScene(box.x2, box.y2);
 
-        // ResolvedScale only exposes a forward `map`; rebuild an invertible
-        // d3 scale from the resolved domain and the current plot bounds.
         const interactiveX = scaleLinear()
-          .domain(scene.scales.x.domain)
+          .domain(scene.scales.x.domain as [number, number])
           .range([scene.chart.x, scene.chart.x + scene.chart.width]);
         const interactiveY = scaleLinear()
-          .domain(scene.scales.y.domain)
+          .domain(scene.scales.y.domain as [number, number])
           .range([scene.chart.y + scene.chart.height, scene.chart.y]);
 
         let x1 = interactiveX.invert(c1.x);
@@ -215,13 +231,10 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         let y1 = interactiveY.invert(c1.y);
         let y2 = interactiveY.invert(c2.y);
 
-        // ensure x1 <= x2 and y1 <= y2
         if (x1 > x2) [x1, x2] = [x2, x1];
         if (y1 > y2) [y1, y2] = [y2, y1];
 
-        if (x2 - x1 < MIN_ZOOM) {
-          console.log("zoom cancel");
-        } else {
+        if (x2 - x1 >= MIN_ZOOM) {
           const padX = (x2 - x1) * 0.05;
           const padY = (y2 - y1) * 0.05;
           startTransition(() => {
@@ -239,8 +252,8 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
   const rMax = isCountyLevel ? 18 : 10;
   const xAxisLabel = getMetricLabel(scatterXAxis, "scatter");
   const yAxisLabel = getMetricLabel(scatterYAxis, "scatter");
-  const xTickFormatter = useCallback((value) => formatMetricValue(value, scatterXAxis), [scatterXAxis]);
-  const yTickFormatter = useCallback((value) => formatMetricValue(value, scatterYAxis), [scatterYAxis]);
+  const xTickFormatter = useCallback((value: unknown) => formatMetricValue(Number(value), scatterXAxis), [scatterXAxis]);
+  const yTickFormatter = useCallback((value: unknown) => formatMetricValue(Number(value), scatterYAxis), [scatterYAxis]);
 
   const definition = useMemo(() => {
     return defineChart({
@@ -278,7 +291,20 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
       animate: false,
       tooltip: {
         use: tooltip,
-        items: [{ field: "county", label: "County" }, { field: "precinct", label: "Precinct" }, "x", "y"],
+        items: [
+          {
+            id: "county",
+            label: "County",
+            text: (point) => (point.datum as Partial<ScatterPoint>).county,
+          },
+          {
+            id: "precinct",
+            label: "Precinct",
+            text: (point) => (point.datum as Partial<ScatterPoint>).precinct,
+          },
+          "x",
+          "y",
+        ],
       },
     });
   }, [data, domainX, domainY, isCountyLevel, rMax, xAxisLabel, yAxisLabel, xTickFormatter, yTickFormatter]);
@@ -289,22 +315,18 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     const left = Math.min(dragBox.x1, dragBox.x2);
     const top = Math.min(dragBox.y1, dragBox.y2);
     return {
-      position: "absolute",
       left,
       top,
       width: Math.abs(dragBox.x2 - dragBox.x1),
       height: Math.abs(dragBox.y2 - dragBox.y1),
-      border: "1px solid red",
-      backgroundColor: "rgba(255, 0, 0, 0.1)",
-      pointerEvents: "none",
     };
   }, [dragBox]);
 
   return (
-    <div style={{ width: "100%", height: "100%" }} data-testid="scatterPlot">
+    <div className="h-full w-full" data-testid="scatterPlot">
       <div
         ref={containerRef}
-        style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden" }}
+        className="relative h-full w-full overflow-hidden"
         onMouseDown={handlePointerDown}
         onMouseMove={handlePointerMove}
         onMouseUp={handlePointerUp}
@@ -314,12 +336,12 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         <Chart
           definition={definition}
           height={chartHeight}
-          ariaLabel="2022 election results scatter plot"
+          ariaLabel="Election results scatter plot"
           onRender={handleRender}
-          onFocusChange={handleFocusChange}
-          onSelect={handleSelect}
+          onFocusChange={handleFocusChange as never}
+          onSelect={handleSelect as never}
         />
-        {dragBoxStyle && <div style={dragBoxStyle} />}
+        {dragBoxStyle && <div className="pointer-events-none absolute border border-red-500 bg-red-500/10" style={dragBoxStyle} />}
         {isZoomed && (
           <button type="button" className="scatterResetZoomButton" onClick={resetZoom}>
             Reset zoom

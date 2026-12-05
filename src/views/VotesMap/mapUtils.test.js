@@ -8,7 +8,7 @@ import {
   getTurnoutSameDayValue,
   createTurnoutFilterPredicate,
   getTurnoutSameDayStats,
-} from "./mapUtils.js";
+} from "./mapUtils";
 
 describe("mapUtils - createColorFunction", () => {
   describe("Vote Share (voteShare)", () => {

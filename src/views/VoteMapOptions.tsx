@@ -1,28 +1,27 @@
-import React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useElectionSelection } from "../context/ElectionSelectionContext.tsx";
-import { useElectionData } from "../context/ElectionDataProvider.tsx";
-import { useMapPreference } from "./VotesMap/PreferenceContext.tsx";
-import { useScatterPreference } from "./VotesScatter/PreferenceContext.tsx";
-import { useSummaryPreferences } from "./VotesSummary/PreferenceContext.tsx";
-import {
-  MAP_COLOR_METRICS,
-  MAP_ELEVATION_METRICS,
-  SCATTER_X_METRICS,
-  SCATTER_Y_METRICS,
-  getMetricSelectItems,
-} from "@/config/metrics";
+import { useElectionSelection } from "@/context/ElectionSelectionContext";
+import { useElectionData } from "@/context/ElectionDataProvider";
+import { useMapPreference } from "./VotesMap/PreferenceContext";
+import { useScatterPreference } from "./VotesScatter/PreferenceContext";
+import { useSummaryPreferences } from "./VotesSummary/PreferenceContext";
+import { MAP_COLOR_METRICS, MAP_ELEVATION_METRICS, SCATTER_X_METRICS, SCATTER_Y_METRICS, getMetricSelectItems } from "@/config/metrics";
+import type { DisplayType } from "@/lib/routes";
 
 const SCATTER_X_AXIS_OPTIONS = getMetricSelectItems(SCATTER_X_METRICS, "scatter");
 const SCATTER_Y_AXIS_OPTIONS = getMetricSelectItems(SCATTER_Y_METRICS, "scatter");
 const COLOR_APPROACH_OPTIONS = getMetricSelectItems(MAP_COLOR_METRICS, "map");
 const ELEVATION_APPROACH_OPTIONS = getMetricSelectItems(MAP_ELEVATION_METRICS, "map");
 
-export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
+interface VoteMapOptionsProps {
+  updateShowOptions: (show: boolean) => void;
+  displayType: DisplayType;
+}
+
+export default function VoteMapSelectItems({ updateShowOptions, displayType }: VoteMapOptionsProps) {
   const {
     absenteeElectionBaseID,
     updateAbsenteeElectionBaseID,
@@ -31,8 +30,15 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
     resultsElectionRacePreviousID,
     updateResultsElectionRacePreviousID,
   } = useElectionSelection();
-  const { elevationApproach, updateElevationApproach, colorApproach, updateColorApproach } = useMapPreference();
-  const { scatterXAxis, updateScatterXAxis, scatterYAxis, updateScatterYAxis } = useScatterPreference();
+  const mapPrefs = useMapPreference();
+  const scatterPrefs = useScatterPreference();
+  const summaryPrefs = useSummaryPreferences();
+  const { elections } = useElectionData();
+
+  if (!mapPrefs || !scatterPrefs || !summaryPrefs) return null;
+
+  const { elevationApproach, updateElevationApproach, colorApproach, updateColorApproach } = mapPrefs;
+  const { scatterXAxis, updateScatterXAxis, scatterYAxis, updateScatterYAxis } = scatterPrefs;
   const {
     showVoteMode,
     updateShowVoteMode,
@@ -42,8 +48,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
     updateShowAbsentee,
     showCumulativeVotes,
     updateShowCumulativeVotes,
-  } = useSummaryPreferences();
-  const { elections } = useElectionData();
+  } = summaryPrefs;
 
   const electionRaceOptions = elections
     .filter((election) => !election.isCurrentElection)
@@ -61,10 +66,10 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-2xl">
           Options
-          <span style={{ float: "right" }}>
+          <span className="float-right">
             <Button
               className="h-6 w-6"
-              variant="none"
+              variant="ghost"
               size="icon"
               onClick={() => {
                 updateShowOptions(false);
@@ -74,7 +79,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             </Button>
           </span>
         </CardTitle>
-        <CardDescription>Set what's displayed</CardDescription>
+        <CardDescription>Set what&apos;s displayed</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1">
         {(displayType === "scatter" || displayType === "map") && (
@@ -86,7 +91,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                   <label htmlFor="xaxis">X Axis</label>
                   <Select
                     onValueChange={(value) => {
-                      updateScatterXAxis(value);
+                      if (value) updateScatterXAxis(value);
                     }}
                     value={scatterXAxis}
                     items={SCATTER_X_AXIS_OPTIONS}
@@ -107,7 +112,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                   <label htmlFor="yaxis">Y Axis</label>
                   <Select
                     onValueChange={(value) => {
-                      updateScatterYAxis(value);
+                      if (value) updateScatterYAxis(value);
                     }}
                     value={scatterYAxis}
                     items={SCATTER_Y_AXIS_OPTIONS}
@@ -132,7 +137,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                   <label htmlFor="colorApproach">Colors Show</label>
                   <Select
                     onValueChange={(value) => {
-                      updateColorApproach(value);
+                      if (value) updateColorApproach(value);
                     }}
                     value={colorApproach}
                     items={COLOR_APPROACH_OPTIONS}
@@ -153,7 +158,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                   <label htmlFor="elevationApproach">Elevation Shows</label>
                   <Select
                     onValueChange={(value) => {
-                      updateElevationApproach(value);
+                      if (value) updateElevationApproach(value);
                     }}
                     value={elevationApproach}
                     items={ELEVATION_APPROACH_OPTIONS}
@@ -181,7 +186,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <Select
               value={resultsElectionRaceCurrentID}
               onValueChange={(value) => {
-                updateResultsElectionRaceCurrentID(value);
+                if (value) updateResultsElectionRaceCurrentID(value);
               }}
               items={electionRaceOptions}
             >
@@ -202,7 +207,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <Select
               value={resultsElectionRacePreviousID}
               onValueChange={(value) => {
-                updateResultsElectionRacePreviousID(value);
+                if (value) updateResultsElectionRacePreviousID(value);
               }}
               items={electionRaceOptions}
             >
@@ -226,15 +231,14 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <div className="flex flex-col space-y-1.5">
               <label htmlFor="comparedTo">Compared to </label>
               <Select
-                placeholder="Base Election"
                 value={absenteeElectionBaseID}
                 onValueChange={(value) => {
-                  updateAbsenteeElectionBaseID(value);
+                  if (value) updateAbsenteeElectionBaseID(value);
                 }}
                 items={electionOptions}
               >
                 <SelectTrigger id="comparedTo" className="w-full">
-                  <SelectValue placeholder="Previous Race" />
+                  <SelectValue placeholder="Base Election" />
                 </SelectTrigger>
                 <SelectContent>
                   {electionOptions.map((option) => (
@@ -254,7 +258,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <Checkbox
               id="absBallots"
               onCheckedChange={(checked) => {
-                updateShowAbsentee(checked);
+                updateShowAbsentee(Boolean(checked));
               }}
               checked={showAbsentee}
             />
@@ -269,7 +273,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
               <Checkbox
                 id="showCumulativeVotes"
                 onCheckedChange={(checked) => {
-                  updateShowCumulativeVotes(checked);
+                  updateShowCumulativeVotes(Boolean(checked));
                 }}
                 checked={showCumulativeVotes}
               />
@@ -284,7 +288,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <Checkbox
               id="showVoteMode"
               onCheckedChange={(checked) => {
-                updateShowVoteMode(checked);
+                updateShowVoteMode(Boolean(checked));
               }}
               checked={showVoteMode}
             />
@@ -299,7 +303,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             <Checkbox
               id="showDemographics"
               onCheckedChange={(checked) => {
-                updateShowDemographics(checked);
+                updateShowDemographics(Boolean(checked));
               }}
               checked={showDemographics}
             />

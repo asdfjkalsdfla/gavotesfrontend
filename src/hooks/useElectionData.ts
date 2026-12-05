@@ -5,18 +5,6 @@ import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow"
 import { combineElectionData, type RawDataRow } from "@/lib/electionResults/combineElectionData";
 import type { Election, ElectionRace } from "@/lib/electionResults/types";
 
-// Extend ImportMeta for Vite environment variables
-declare global {
-  interface ImportMeta {
-    readonly env: ImportMetaEnv;
-  }
-}
-
-interface ImportMetaEnv {
-  readonly VITE_API_URL_BASE: string;
-  [key: string]: unknown;
-}
-
 export type ElectionDataLevel = "state" | "county" | "precinct";
 
 export interface UseElectionDataOptions {

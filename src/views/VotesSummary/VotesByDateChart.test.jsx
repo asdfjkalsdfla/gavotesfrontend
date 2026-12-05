@@ -2,7 +2,7 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import VotesByDateChart from "./VotesByDateChart.jsx";
+import VotesByDateChart from "./VotesByDateChart";
 import { SummaryPreferenceContextProvider } from "./PreferenceContext.tsx";
 
 // Mock resize observer

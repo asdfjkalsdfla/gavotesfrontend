@@ -2,7 +2,7 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import MapScale, { toCssColor } from "./MapScale.jsx";
+import MapScale, { toCssColor } from "./MapScale";
 
 describe("MapScale - toCssColor utility", () => {
   it("converts RGB array to rgb() css string", () => {

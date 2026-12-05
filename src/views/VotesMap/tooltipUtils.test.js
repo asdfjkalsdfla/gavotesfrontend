@@ -3,7 +3,7 @@ import {
   createMapTooltip,
   shouldShowTooltip,
   formatTooltipValue,
-} from "./tooltipUtils.js";
+} from "./tooltipUtils";
 
 describe("tooltipUtils - createMapTooltip", () => {
   const updateActiveHover = vi.fn();

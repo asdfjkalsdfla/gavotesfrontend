@@ -1,11 +1,11 @@
 import { lazy, Suspense } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { useUpdateActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext";
-import { geoJSONQueryOptions, getGeoJSONFile } from "@/hooks/useGeoJSON.js";
-import VotesTable from "@/views/VotesTable/index.tsx";
+import { geoJSONQueryOptions, getGeoJSONFile } from "@/hooks/useGeoJSON";
+import VotesTable from "@/views/VotesTable";
 
-const VotesMap = lazy(() => import("@/views/VotesMap/index.jsx"));
-const VotesScatterPlot = lazy(() => import("@/views/VotesScatter/index.jsx"));
+const VotesMap = lazy(() => import("@/views/VotesMap"));
+const VotesScatterPlot = lazy(() => import("@/views/VotesScatter"));
 
 const mapFallback = <div className="flex h-full w-full items-center justify-center text-sm text-slate-600">Loading map...</div>;
 

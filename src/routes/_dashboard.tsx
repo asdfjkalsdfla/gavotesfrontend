@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import AppLayout from "@/components/AppLayout.jsx";
+import AppLayout from "@/components/layout/AppLayout";
 import {
   DEFAULT_ABSENTEE_BASE_ELECTION,
   DEFAULT_COLOR_APPROACH,

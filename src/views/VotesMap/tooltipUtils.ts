@@ -1,26 +1,53 @@
 import { numberFormat, numberFormatPercent } from "@/lib/format";
 import { formatMetricValue, getMetric, getMetricValue } from "@/config/metrics";
+import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
+import type { GeoJSONFeature, MapFeatureProperties } from "./types";
 
-const resolveMetricValue = (lookup, metricId) => {
-  if (!metricId || metricId === "none") return undefined;
-  if (lookup[metricId] !== undefined) return lookup[metricId];
-  return getMetricValue(lookup, metricId);
+type TooltipObject = GeoJSONFeature | MapFeatureProperties | null | undefined;
+
+const extractLookup = (object: NonNullable<TooltipObject>): { lookup: MapFeatureProperties; featureId?: string } => {
+  if ("properties" in object && object.properties && typeof object.properties === "object") {
+    const props = object.properties as MapFeatureProperties;
+    return { lookup: props, featureId: props.id };
+  }
+  return { lookup: object as MapFeatureProperties };
 };
+
+const resolveMetricValue = (lookup: MapFeatureProperties, metricId: string): number | undefined => {
+  if (!metricId || metricId === "none") return undefined;
+  if (typeof lookup[metricId] === "number") return lookup[metricId];
+  return getMetricValue(lookup as CombinedElectionRow, metricId);
+};
+
+export interface MapTooltipResult {
+  html: string;
+  style: Record<string, string>;
+}
 
 /**
  * Creates a tooltip for map features based on color and elevation data
  */
-export const createMapTooltip = ({ object, colorApproach, elevationApproach, updateActiveHover }) => {
+export const createMapTooltip = ({
+  object,
+  colorApproach,
+  elevationApproach,
+  updateActiveHover,
+}: {
+  object: TooltipObject;
+  colorApproach: string;
+  elevationApproach: string;
+  updateActiveHover: (hover: string | null) => void;
+}): MapTooltipResult | null => {
   if (!object) {
-    updateActiveHover(object);
+    updateActiveHover(null);
     return null;
   }
 
-  if (object.properties) {
-    updateActiveHover(object.properties.id);
+  const { lookup, featureId } = extractLookup(object);
+  if (featureId) {
+    updateActiveHover(featureId);
   }
 
-  const lookup = object.properties ? object.properties : object;
   const colorVal = resolveMetricValue(lookup, colorApproach);
   const elevationVal = elevationApproach !== "none" ? resolveMetricValue(lookup, elevationApproach) : undefined;
 
@@ -63,10 +90,10 @@ export const createMapTooltip = ({ object, colorApproach, elevationApproach, upd
 /**
  * Determines if a feature should show a tooltip based on available data
  */
-export const shouldShowTooltip = (object, colorApproach, elevationApproach) => {
+export const shouldShowTooltip = (object: TooltipObject, colorApproach: string, elevationApproach: string): boolean => {
   if (!object) return false;
 
-  const lookup = object.properties ? object.properties : object;
+  const { lookup } = extractLookup(object);
   const colorVal = resolveMetricValue(lookup, colorApproach);
   const elevationVal = elevationApproach !== "none" ? resolveMetricValue(lookup, elevationApproach) : undefined;
 
@@ -76,6 +103,6 @@ export const shouldShowTooltip = (object, colorApproach, elevationApproach) => {
 /**
  * Formats a value based on the color approach type
  */
-export const formatTooltipValue = (value, colorApproach) => {
+export const formatTooltipValue = (value: number, colorApproach: string): string => {
   return getMetric(colorApproach)?.format === "partyMargin" ? numberFormat.format(value) : numberFormatPercent.format(value);
 };

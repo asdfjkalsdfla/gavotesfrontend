@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import VotesScatterPlot from "./index.jsx";
+import VotesScatterPlot from "./index";
 import { ElectionDataContext } from "../../context/ElectionDataProvider.tsx";
 import { ElectionSelectionContextProvider } from "../../context/ElectionSelectionContext.tsx";
 import { ScatterContext, ScatterPlotPreferenceContextProvider } from "./PreferenceContext.tsx";

@@ -110,14 +110,13 @@
       }
     },
     {
-      "files": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts"],
+      "files": ["src/**/*.js", "src/**/*.jsx", "src/**/*.ts", "src/**/*.tsx"],
       "rules": {
         "no-var": ["error"],
         "eqeqeq": ["error"],
         "class-methods-use-this": ["off"],
         "max-classes-per-file": ["off"],
-        "no-nested-ternary": "off",
-        "@typescript-eslint/no-explicit-any": "off"
+        "no-nested-ternary": "off"
       },
       "env": {
         "es2022": true,

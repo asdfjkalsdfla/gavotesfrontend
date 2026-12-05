@@ -5,7 +5,16 @@ import { colorLegend } from "@tanstack/charts/legend";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { Chart } from "@tanstack/react-charts";
 import { Button } from "@/components/ui/button";
-import { useSummaryPreferences } from "./PreferenceContext.tsx";
+import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
+import { useSummaryPreferences } from "./PreferenceContext";
+
+interface VotesByDateChartProps {
+  resultSummary: CombinedElectionRow;
+  absenteeElectionCurrentLabel: string;
+  absenteeElectionBaseLabel: string;
+  isCumulative?: boolean;
+  onCumulativeChange?: (val: boolean) => void;
+}
 
 export default function VotesByDateChart({
   resultSummary,
@@ -13,19 +22,15 @@ export default function VotesByDateChart({
   absenteeElectionBaseLabel,
   isCumulative: propIsCumulative,
   onCumulativeChange,
-}) {
+}: VotesByDateChartProps) {
   const preferences = useSummaryPreferences();
   const [localIsCumulative, setLocalIsCumulative] = useState(false);
 
   const isCumulative = propIsCumulative !== undefined ? propIsCumulative : (preferences?.showCumulativeVotes ?? localIsCumulative);
 
-  const setIsCumulative = (val) => {
-    if (onCumulativeChange) {
-      onCumulativeChange(val);
-    }
-    if (preferences?.updateShowCumulativeVotes) {
-      preferences.updateShowCumulativeVotes(val);
-    }
+  const setIsCumulative = (val: boolean) => {
+    onCumulativeChange?.(val);
+    preferences?.updateShowCumulativeVotes(val);
     setLocalIsCumulative(val);
   };
 
@@ -33,7 +38,6 @@ export default function VotesByDateChart({
   const baseSeriesLabel = `${absenteeElectionBaseLabel} Votes`;
 
   const rows = useMemo(() => {
-    // Filter out bad data points from SOS data
     const chartPoints = resultSummary?.absenteeBase?.votesByDay
       ? resultSummary.absenteeBase.votesByDay.filter((date) => date.DaysFromElection <= 0 && date.DaysFromElection >= -30)
       : [];
@@ -42,19 +46,16 @@ export default function VotesByDateChart({
       ? resultSummary.absenteeCurrent.votesByDay.filter((date) => date.DaysFromElection <= 0 && date.DaysFromElection >= -30)
       : [];
 
-    // Match up the dates
-    const currentElectionMap = new Map();
+    const currentElectionMap = new Map<number, number>();
     currentPoints.forEach((point) => {
       const votes = isCumulative ? point.votesToDate : point.votesOnDate;
       currentElectionMap.set(point.DaysFromElection, votes);
     });
 
-    // Determine latest reported day in the current election so we don't plot false 0s into the future
     const latestCurrentDay =
       resultSummary?.absenteeBallotComparison?.targetDaysOut ??
       (currentPoints.length > 0 ? currentPoints[currentPoints.length - 1].DaysFromElection : undefined);
 
-    // long-format rows so both series share one lineY mark
     return chartPoints.flatMap((point) => {
       const baseVotes = isCumulative ? point.votesToDate : point.votesOnDate;
       const entries = [{ DaysFromElection: point.DaysFromElection, series: baseSeriesLabel, votes: baseVotes ?? 0 }];
@@ -87,7 +88,7 @@ export default function VotesByDateChart({
           y: { scale: scaleLinear, nice: true, grid: true },
         },
         color: {
-          scale: scaleOrdinal().domain([currentSeriesLabel, baseSeriesLabel]).range(["#8884d8", "#82ca9d"]),
+          scale: scaleOrdinal<string>().domain([currentSeriesLabel, baseSeriesLabel]).range(["#8884d8", "#82ca9d"]),
           legend: colorLegend({}),
         },
         focus: "group-x",

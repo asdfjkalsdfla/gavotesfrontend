@@ -1,21 +1,24 @@
-import React from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export default function WelcomeText({ updateShowWelcome }) {
+interface WelcomeTextProps {
+  updateShowWelcome: (show: boolean) => void;
+}
+
+export default function WelcomeText({ updateShowWelcome }: WelcomeTextProps) {
   return (
     <Card className="mb-5">
       <CardHeader className="pb-3">
         <CardTitle className="text-2xl">
           Welcome!
-          <span style={{ float: "right" }}>
+          <span className="float-right">
             <Button
               className="h-6 w-6"
-              variant="none"
+              variant="ghost"
               size="icon"
               onClick={() => {
-                localStorage.setItem("welcomeShown", true);
+                localStorage.setItem("welcomeShown", "true");
                 updateShowWelcome(false);
               }}
             >

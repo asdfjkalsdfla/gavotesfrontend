@@ -3,7 +3,7 @@
 import React from "react";
 import { describe, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import App from "./App.jsx";
+import App from "./App";
 
 vi.mock("recharts", async () => {
   const actual = await vi.importActual("recharts");

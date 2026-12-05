@@ -5,7 +5,7 @@ import { useElectionSelection } from "./ElectionSelectionContext.tsx";
 import { useElectionData as useElectionDataQuery } from "@/hooks/useElectionData";
 import type { Election, ElectionRace } from "@/lib/electionResults/types";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
-import elections from "@/elections.json";
+import elections from "@/data/elections.json";
 
 interface ElectionDataContextValue {
   currentAbsenteeElection?: Election;

@@ -1,4 +1,4 @@
-import elections from "@/elections.json";
+import elections from "@/data/elections.json";
 import type { ColorApproach, ElevationApproach, ScatterXMetric, ScatterYMetric } from "./metrics";
 
 export const DEFAULT_CURRENT_ELECTION = elections.find((e) => e.isCurrentElection)?.name || "2026_general";
