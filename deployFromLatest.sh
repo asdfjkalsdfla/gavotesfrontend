@@ -50,11 +50,13 @@ expire_old_assets() {
 
 expire_old_assets "s3://georgiavotesvisual-latest/assets"
 
-aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets \
-  --delete \
-  --cache-control "public, max-age=31536000, immutable" \
-  --metadata-directive REPLACE
+# Metadata (Content-Type and Cache-Control) is already set on upload to
+# georgiavotesvisual-latest by .github/workflows/deploy.yml. Avoid
+# --metadata-directive REPLACE on S3-to-S3 syncs, since AWS CLI does not guess
+# MIME types for S3-to-S3 copies and resets Content-Type to binary/octet-stream.
+aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets --delete
 aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/index.html \
+  --content-type "text/html" \
   --cache-control "public, max-age=0, must-revalidate" \
   --metadata-directive REPLACE
 # aws s3 sync s3://georgiavotesvisual-latest/static s3://georgiavotesvisual/static
