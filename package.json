@@ -40,7 +40,6 @@
     "analyze": "source-map-explorer 'build/assets/*.js'",
     "dev": "vite",
     "build": "vite build",
-    "buildESB": "./esbuild.mjs",
     "test": "vitest",
     "test:ci": "CI=true vitest",
     "bench": "vitest bench",
