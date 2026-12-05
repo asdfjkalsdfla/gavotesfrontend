@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useContext, useMemo } from "react";
 import { DEFAULT_SCATTER_X_AXIS, DEFAULT_SCATTER_Y_AXIS } from "@/config/defaults";
+import { useSearchParamState } from "@/hooks/useSearchParamState";
 
 interface IScatterPlotPreferenceContext {
   scatterXAxis: string;
@@ -15,18 +16,18 @@ interface IProps {
 }
 
 export function ScatterPlotPreferenceContextProvider({ children }: IProps): React.ReactNode {
-  const [scatterXAxis, updateScatterXAxis] = useState<string>(DEFAULT_SCATTER_X_AXIS);
-  const [scatterYAxis, updateScatterYAxis] = useState<string>(DEFAULT_SCATTER_Y_AXIS);
+  const [scatterXAxis, updateScatterXAxis] = useSearchParamState("scatterXAxis", DEFAULT_SCATTER_X_AXIS);
+  const [scatterYAxis, updateScatterYAxis] = useSearchParamState("scatterYAxis", DEFAULT_SCATTER_Y_AXIS);
 
-  const contextValue = useMemo(() => {
-    const value: IScatterPlotPreferenceContext = {
+  const contextValue = useMemo<IScatterPlotPreferenceContext>(
+    () => ({
       scatterXAxis,
       updateScatterXAxis,
       scatterYAxis,
       updateScatterYAxis,
-    };
-    return value;
-  }, [scatterXAxis, scatterYAxis]);
+    }),
+    [scatterXAxis, updateScatterXAxis, scatterYAxis, updateScatterYAxis],
+  );
 
   return <ScatterContext.Provider value={contextValue}>{children}</ScatterContext.Provider>;
 }

@@ -4,9 +4,11 @@ import { ZoomOut, ZoomIn, X } from "lucide-react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useElectionData } from "../../context/ElectionDataProvider.tsx";
+import { useElectionData } from "@/context/ElectionDataProvider.tsx";
+import { useActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext.tsx";
 import { useSummaryPreferences } from "./PreferenceContext.tsx";
 import { numberFormat, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
+import { buildViewPath, getDisplayTypeFromPathname } from "@/lib/routes";
 import { RDIndicator } from "@/components/RDIndicator";
 
 // import VotesByDateChart from "./VotesByDateChart.jsx";
@@ -17,17 +19,17 @@ const VoteModeTable = lazy(() => import("./VoteModeTable.jsx"));
 
 // const numberFormatInteger = new Intl.NumberFormat('en-us', options1);
 
-export default function VoteSummary({
-  activeSelection,
-  activeHover,
-  updateActiveSelection,
-  isCountyLevel,
-  countyFilter,
-  updateIsCountyLevel,
-  updateUserHasSetLevel,
-}) {
+export default function VoteSummary({ countyFilter }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const {
+    activeSelection,
+    updateActiveSelection,
+    isCountyLevel,
+    updateIsCountyLevel,
+    updateUserHasSetLevel,
+  } = useVoterSelectionContext();
+  const activeHover = useActiveHover();
 
   const {
     locationResults,
@@ -43,13 +45,7 @@ export default function VoteSummary({
   } = useElectionData();
   const { showVoteMode, showAbsentee, showDemographics } = useSummaryPreferences();
 
-  // Determine current display mode from URL path
-  const getCurrentDisplayMode = () => {
-    const pathname = location.pathname;
-    if (pathname.endsWith("/scatter")) return "scatter";
-    if (pathname.endsWith("/table")) return "table";
-    return "maps"; // default to maps
-  };
+  const displayType = getDisplayTypeFromPathname(location.pathname);
   const resultSummary = useMemo(() => {
     const source = activeHover || activeSelection; // use the hover value o/w use the selection
     if (source && source.properties) return source.properties; // if we have the actual object use it
@@ -59,17 +55,17 @@ export default function VoteSummary({
     return statewideResults; // if no selection and no filter, use the statewide total
   }, [activeHover, activeSelection, countyFilter, locationResults, countyResults, statewideResults]);
 
+  const lastUpdatedDisplay = useMemo(() => {
+    const rawDate = getMostRecentDate(resultSummary?.lastUpdated, statewideResults?.lastUpdated);
+    return rawDate ? formatLastUpdated(rawDate) : null;
+  }, [resultSummary?.lastUpdated, statewideResults?.lastUpdated]);
+
   if (isLoading) return <span>Loading...</span>;
   if (isError) return <span>Error loading data: {error?.message}</span>;
   if (!resultSummary) return <span>No data available</span>;
 
-  const absenteeElectionBaseLabel = baseAbsenteeElection.label;
-  const absenteeElectionCurrentLabel = currentAbsenteeElection.label;
-
-  const lastUpdatedDisplay = useMemo(() => {
-    const rawDate = getMostRecentDate(resultSummary?.lastUpdated, statewideResults?.lastUpdated);
-    return rawDate ? formatLastUpdated(rawDate) : null;
-  }, [resultSummary.lastUpdated, statewideResults.lastUpdated]);
+  const absenteeElectionBaseLabel = baseAbsenteeElection?.label ?? "";
+  const absenteeElectionCurrentLabel = currentAbsenteeElection?.label ?? "";
 
   return (
     <Card id="regionSummaryName" className="scroll-mt-[60px] md:scroll-mt-0">
@@ -85,13 +81,13 @@ export default function VoteSummary({
                 onClick={() => {
                   const newSelection = resultSummary.PRECINCT_N && countyFilter ? resultSummary.CTYNAME : null;
                   updateActiveSelection(newSelection);
-                  // Navigate based on the selection level
+                  // Navigate based on the selection level while preserving search params
                   if (resultSummary.PRECINCT_N && countyFilter) {
                     // Going from precinct to county level
-                    navigate({ to: `/counties/${encodeURIComponent(resultSummary.CTYNAME)}/${location.pathname.split("/").pop()}` });
+                    navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
                   } else {
                     // Going to state level
-                    navigate({ to: `/${location.pathname.split("/").pop() || "maps"}` });
+                    navigate({ to: buildViewPath(displayType), search: true });
                   }
                 }}
               >
@@ -111,11 +107,8 @@ export default function VoteSummary({
                   variant="outline"
                   size="xs"
                   onClick={() => {
-                    const displayMode = getCurrentDisplayMode();
                     if (resultSummary.CTYNAME) {
-                      // Navigate to county-specific route
-                      const countyPath = `/counties/${encodeURIComponent(resultSummary.CTYNAME)}/${displayMode}`;
-                      navigate({ to: countyPath });
+                      navigate({ to: buildViewPath(displayType, resultSummary.CTYNAME), search: true });
                     }
                     updateIsCountyLevel(false);
                     updateUserHasSetLevel(true);
@@ -130,9 +123,7 @@ export default function VoteSummary({
                 variant="outline"
                 size="xs"
                 onClick={() => {
-                  const displayMode = getCurrentDisplayMode();
-                  // Navigate to state-level route
-                  navigate({ to: `/${displayMode}` });
+                  navigate({ to: buildViewPath(displayType), search: true });
                   updateIsCountyLevel(true);
                   updateUserHasSetLevel(true);
                 }}

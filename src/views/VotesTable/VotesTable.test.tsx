@@ -30,9 +30,9 @@ const electionSelectionValue = {
   updateAbsenteeElectionCurrentID: () => {},
   updateAbsenteeElectionBaseID: () => {},
   resultsElectionRaceCurrentID: "2022_general||US Senate",
-  resultsElectionRacePerviousID: "2020_general||President of the United States",
+  resultsElectionRacePreviousID: "2020_general||President of the United States",
   updateResultsElectionRaceCurrentID: () => {},
-  updateResultsElectionRacePerviousID: () => {},
+  updateResultsElectionRacePreviousID: () => {},
 };
 
 describe("Votes Table", () => {

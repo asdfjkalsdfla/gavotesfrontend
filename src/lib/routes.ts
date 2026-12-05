@@ -1,0 +1,25 @@
+export type DisplayType = "map" | "scatter" | "table";
+
+const DISPLAY_TYPE_TO_SEGMENT: Record<DisplayType, string> = {
+  map: "maps",
+  scatter: "scatter",
+  table: "table",
+};
+
+export function getDisplayTypeFromPathname(pathname: string): DisplayType {
+  if (pathname.endsWith("/scatter") || pathname === "/scatter") return "scatter";
+  if (pathname.endsWith("/table") || pathname === "/table") return "table";
+  return "map";
+}
+
+export function buildViewPath(displayType: DisplayType, county?: string | null): string {
+  const segment = DISPLAY_TYPE_TO_SEGMENT[displayType];
+  if (county) {
+    return `/counties/${encodeURIComponent(county)}/${segment}`;
+  }
+  return `/${segment}`;
+}
+
+export function decodeCountyParam(county?: string | null): string | null {
+  return county ? decodeURIComponent(county) : null;
+}

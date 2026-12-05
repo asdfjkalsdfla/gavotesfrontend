@@ -9,86 +9,95 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as MapsRouteImport } from './routes/maps'
-import { Route as ScatterRouteImport } from './routes/scatter'
-import { Route as TableRouteImport } from './routes/table'
+import { Route as DashboardRouteImport } from './routes/_dashboard'
+import { Route as DashboardIndexRouteImport } from './routes/_dashboard/index'
+import { Route as DashboardMapsRouteImport } from './routes/_dashboard/maps'
+import { Route as DashboardScatterRouteImport } from './routes/_dashboard/scatter'
+import { Route as DashboardTableRouteImport } from './routes/_dashboard/table'
 import { Route as PrecinctsMatchRouteImport } from './routes/precincts/match'
-import { Route as CountiesCountyMapsRouteImport } from './routes/counties/$county/maps'
-import { Route as CountiesCountyScatterRouteImport } from './routes/counties/$county/scatter'
-import { Route as CountiesCountyTableRouteImport } from './routes/counties/$county/table'
+import { Route as DashboardCountiesCountyMapsRouteImport } from './routes/_dashboard/counties/$county/maps'
+import { Route as DashboardCountiesCountyScatterRouteImport } from './routes/_dashboard/counties/$county/scatter'
+import { Route as DashboardCountiesCountyTableRouteImport } from './routes/_dashboard/counties/$county/table'
 
-const IndexRoute = IndexRouteImport.update({
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/_dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const MapsRoute = MapsRouteImport.update({
+const DashboardMapsRoute = DashboardMapsRouteImport.update({
   id: '/maps',
   path: '/maps',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const ScatterRoute = ScatterRouteImport.update({
+const DashboardScatterRoute = DashboardScatterRouteImport.update({
   id: '/scatter',
   path: '/scatter',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => DashboardRoute,
 } as any)
-const TableRoute = TableRouteImport.update({
+const DashboardTableRoute = DashboardTableRouteImport.update({
   id: '/table',
   path: '/table',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => DashboardRoute,
 } as any)
 const PrecinctsMatchRoute = PrecinctsMatchRouteImport.update({
   id: '/precincts/match',
   path: '/precincts/match',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CountiesCountyMapsRoute = CountiesCountyMapsRouteImport.update({
-  id: '/counties/$county/maps',
-  path: '/counties/$county/maps',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CountiesCountyScatterRoute = CountiesCountyScatterRouteImport.update({
-  id: '/counties/$county/scatter',
-  path: '/counties/$county/scatter',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CountiesCountyTableRoute = CountiesCountyTableRouteImport.update({
-  id: '/counties/$county/table',
-  path: '/counties/$county/table',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const DashboardCountiesCountyMapsRoute =
+  DashboardCountiesCountyMapsRouteImport.update({
+    id: '/counties/$county/maps',
+    path: '/counties/$county/maps',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardCountiesCountyScatterRoute =
+  DashboardCountiesCountyScatterRouteImport.update({
+    id: '/counties/$county/scatter',
+    path: '/counties/$county/scatter',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardCountiesCountyTableRoute =
+  DashboardCountiesCountyTableRouteImport.update({
+    id: '/counties/$county/table',
+    path: '/counties/$county/table',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/maps': typeof MapsRoute
-  '/scatter': typeof ScatterRoute
-  '/table': typeof TableRoute
+  '/': typeof DashboardIndexRoute
+  '/maps': typeof DashboardMapsRoute
+  '/scatter': typeof DashboardScatterRoute
+  '/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
-  '/counties/$county/maps': typeof CountiesCountyMapsRoute
-  '/counties/$county/scatter': typeof CountiesCountyScatterRoute
-  '/counties/$county/table': typeof CountiesCountyTableRoute
+  '/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
+  '/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
+  '/counties/$county/table': typeof DashboardCountiesCountyTableRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/maps': typeof MapsRoute
-  '/scatter': typeof ScatterRoute
-  '/table': typeof TableRoute
+  '/maps': typeof DashboardMapsRoute
+  '/scatter': typeof DashboardScatterRoute
+  '/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
-  '/counties/$county/maps': typeof CountiesCountyMapsRoute
-  '/counties/$county/scatter': typeof CountiesCountyScatterRoute
-  '/counties/$county/table': typeof CountiesCountyTableRoute
+  '/': typeof DashboardIndexRoute
+  '/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
+  '/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
+  '/counties/$county/table': typeof DashboardCountiesCountyTableRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/maps': typeof MapsRoute
-  '/scatter': typeof ScatterRoute
-  '/table': typeof TableRoute
+  '/_dashboard': typeof DashboardRouteWithChildren
+  '/_dashboard/maps': typeof DashboardMapsRoute
+  '/_dashboard/scatter': typeof DashboardScatterRoute
+  '/_dashboard/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
-  '/counties/$county/maps': typeof CountiesCountyMapsRoute
-  '/counties/$county/scatter': typeof CountiesCountyScatterRoute
-  '/counties/$county/table': typeof CountiesCountyTableRoute
+  '/_dashboard/': typeof DashboardIndexRoute
+  '/_dashboard/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
+  '/_dashboard/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
+  '/_dashboard/counties/$county/table': typeof DashboardCountiesCountyTableRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -103,66 +112,68 @@ export interface FileRouteTypes {
     | '/counties/$county/table'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/maps'
     | '/scatter'
     | '/table'
     | '/precincts/match'
+    | '/'
     | '/counties/$county/maps'
     | '/counties/$county/scatter'
     | '/counties/$county/table'
   id:
     | '__root__'
-    | '/'
-    | '/maps'
-    | '/scatter'
-    | '/table'
+    | '/_dashboard'
+    | '/_dashboard/maps'
+    | '/_dashboard/scatter'
+    | '/_dashboard/table'
     | '/precincts/match'
-    | '/counties/$county/maps'
-    | '/counties/$county/scatter'
-    | '/counties/$county/table'
+    | '/_dashboard/'
+    | '/_dashboard/counties/$county/maps'
+    | '/_dashboard/counties/$county/scatter'
+    | '/_dashboard/counties/$county/table'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  MapsRoute: typeof MapsRoute
-  ScatterRoute: typeof ScatterRoute
-  TableRoute: typeof TableRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
   PrecinctsMatchRoute: typeof PrecinctsMatchRoute
-  CountiesCountyMapsRoute: typeof CountiesCountyMapsRoute
-  CountiesCountyScatterRoute: typeof CountiesCountyScatterRoute
-  CountiesCountyTableRoute: typeof CountiesCountyTableRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_dashboard': {
+      id: '/_dashboard'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_dashboard/': {
+      id: '/_dashboard/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/maps': {
-      id: '/maps'
+    '/_dashboard/maps': {
+      id: '/_dashboard/maps'
       path: '/maps'
       fullPath: '/maps'
-      preLoaderRoute: typeof MapsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardMapsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/scatter': {
-      id: '/scatter'
+    '/_dashboard/scatter': {
+      id: '/_dashboard/scatter'
       path: '/scatter'
       fullPath: '/scatter'
-      preLoaderRoute: typeof ScatterRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardScatterRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/table': {
-      id: '/table'
+    '/_dashboard/table': {
+      id: '/_dashboard/table'
       path: '/table'
       fullPath: '/table'
-      preLoaderRoute: typeof TableRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardTableRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/precincts/match': {
       id: '/precincts/match'
@@ -171,39 +182,57 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrecinctsMatchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/counties/$county/maps': {
-      id: '/counties/$county/maps'
+    '/_dashboard/counties/$county/maps': {
+      id: '/_dashboard/counties/$county/maps'
       path: '/counties/$county/maps'
       fullPath: '/counties/$county/maps'
-      preLoaderRoute: typeof CountiesCountyMapsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardCountiesCountyMapsRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/counties/$county/scatter': {
-      id: '/counties/$county/scatter'
+    '/_dashboard/counties/$county/scatter': {
+      id: '/_dashboard/counties/$county/scatter'
       path: '/counties/$county/scatter'
       fullPath: '/counties/$county/scatter'
-      preLoaderRoute: typeof CountiesCountyScatterRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardCountiesCountyScatterRouteImport
+      parentRoute: typeof DashboardRoute
     }
-    '/counties/$county/table': {
-      id: '/counties/$county/table'
+    '/_dashboard/counties/$county/table': {
+      id: '/_dashboard/counties/$county/table'
       path: '/counties/$county/table'
       fullPath: '/counties/$county/table'
-      preLoaderRoute: typeof CountiesCountyTableRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof DashboardCountiesCountyTableRouteImport
+      parentRoute: typeof DashboardRoute
     }
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardMapsRoute: typeof DashboardMapsRoute
+  DashboardScatterRoute: typeof DashboardScatterRoute
+  DashboardTableRoute: typeof DashboardTableRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardCountiesCountyMapsRoute: typeof DashboardCountiesCountyMapsRoute
+  DashboardCountiesCountyScatterRoute: typeof DashboardCountiesCountyScatterRoute
+  DashboardCountiesCountyTableRoute: typeof DashboardCountiesCountyTableRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardMapsRoute: DashboardMapsRoute,
+  DashboardScatterRoute: DashboardScatterRoute,
+  DashboardTableRoute: DashboardTableRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+  DashboardCountiesCountyMapsRoute: DashboardCountiesCountyMapsRoute,
+  DashboardCountiesCountyScatterRoute: DashboardCountiesCountyScatterRoute,
+  DashboardCountiesCountyTableRoute: DashboardCountiesCountyTableRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  MapsRoute: MapsRoute,
-  ScatterRoute: ScatterRoute,
-  TableRoute: TableRoute,
+  DashboardRoute: DashboardRouteWithChildren,
   PrecinctsMatchRoute: PrecinctsMatchRoute,
-  CountiesCountyMapsRoute: CountiesCountyMapsRoute,
-  CountiesCountyScatterRoute: CountiesCountyScatterRoute,
-  CountiesCountyTableRoute: CountiesCountyTableRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

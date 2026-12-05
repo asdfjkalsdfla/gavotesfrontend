@@ -28,8 +28,8 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
     updateAbsenteeElectionBaseID,
     resultsElectionRaceCurrentID,
     updateResultsElectionRaceCurrentID,
-    resultsElectionRacePerviousID,
-    updateResultsElectionRacePerviousID,
+    resultsElectionRacePreviousID,
+    updateResultsElectionRacePreviousID,
   } = useElectionSelection();
   const { elevationApproach, updateElevationApproach, colorApproach, updateColorApproach } = useMapPreference();
   const { scatterXAxis, updateScatterXAxis, scatterYAxis, updateScatterYAxis } = useScatterPreference();
@@ -200,9 +200,9 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
           <div className="flex flex-col space-y-1.5">
             <label htmlFor="prevElection">Compared to </label>
             <Select
-              value={resultsElectionRacePerviousID}
+              value={resultsElectionRacePreviousID}
               onValueChange={(value) => {
-                updateResultsElectionRacePerviousID(value);
+                updateResultsElectionRacePreviousID(value);
               }}
               items={electionRaceOptions}
             >

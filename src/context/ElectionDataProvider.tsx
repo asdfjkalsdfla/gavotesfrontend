@@ -2,17 +2,11 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
 
 import { useElectionSelection } from "./ElectionSelectionContext.tsx";
-import { useElectionData as useElectionDataQuery } from "../hooks/useElectionData.ts";
-import { useMapPreference } from "../views/VotesMap/PreferenceContext.tsx";
-import { useScatterPreference } from "../views/VotesScatter/PreferenceContext.tsx";
-import { useSummaryPreferences } from "../views/VotesSummary/PreferenceContext.tsx";
-import type { Election, ElectionRace } from "../lib/electionResults/types.ts";
-import type CombinedElectionRow from "../lib/electionResults/CombinedElectionRow.ts";
-
+import { useElectionData as useElectionDataQuery } from "@/hooks/useElectionData";
+import type { Election, ElectionRace } from "@/lib/electionResults/types";
+import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import elections from "@/elections.json";
-import { ABSENTEE_METRICS, DEMOGRAPHIC_METRICS } from "@/config/metrics";
 
-// Define the shape of our election data context
 interface ElectionDataContextValue {
   currentAbsenteeElection?: Election;
   baseAbsenteeElection?: Election;
@@ -27,11 +21,11 @@ interface ElectionDataContextValue {
   error: Error | null;
 }
 
-// Define props for the provider component
 interface ElectionDataProviderProps {
   isCountyLevel: boolean;
-  countyFilter?: string;
-  displayType?: string;
+  countyFilter?: string | null;
+  includeDemographics?: boolean;
+  includeAbsentee?: boolean;
   children: ReactNode;
 }
 
@@ -40,48 +34,20 @@ export const ElectionDataContext = createContext<ElectionDataContextValue | null
 const EMPTY_ELECTION_MAP = new Map<string, CombinedElectionRow>();
 const EMPTY_ELECTION_ROW: CombinedElectionRow = { id: "", CTYNAME: "" };
 
-export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType, children }: ElectionDataProviderProps) {
-  const { absenteeElectionBaseID, absenteeElectionCurrentID, resultsElectionRaceCurrentID, resultsElectionRacePerviousID } = useElectionSelection();
-  const mapPrefs = useMapPreference();
-  const scatterPrefs = useScatterPreference();
-  const summaryPrefs = useSummaryPreferences();
-
-  const includeDemographics =
-    displayType === "table" ||
-    Boolean(summaryPrefs?.showDemographics) ||
-    (mapPrefs ? DEMOGRAPHIC_METRICS.has(mapPrefs.colorApproach) : false) ||
-    (scatterPrefs
-      ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) || DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterYAxis)
-      : false);
-
-  const includeAbsentee =
-    displayType === undefined ||
-    displayType === "table" ||
-    Boolean(summaryPrefs?.showAbsentee) ||
-    (displayType === "scatter" &&
-      Boolean(
-        scatterPrefs &&
-          (ABSENTEE_METRICS.has(scatterPrefs.scatterXAxis) || ABSENTEE_METRICS.has(scatterPrefs.scatterYAxis)),
-      )) ||
-    (displayType === "map" &&
-      Boolean(
-        mapPrefs &&
-          (mapPrefs.elevationApproach !== "none" ||
-            ABSENTEE_METRICS.has(mapPrefs.colorApproach) ||
-            mapPrefs.turnoutFilter?.enabled),
-      ));
+export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemographics = true, includeAbsentee = true, children }: ElectionDataProviderProps) {
+  const { absenteeElectionBaseID, absenteeElectionCurrentID, resultsElectionRaceCurrentID, resultsElectionRacePreviousID } = useElectionSelection();
 
   const absenteeElectionCurrent = useMemo(() => convertElectionIDToObject(absenteeElectionCurrentID), [absenteeElectionCurrentID]);
   const absenteeElectionBase = useMemo(() => convertElectionIDToObject(absenteeElectionBaseID), [absenteeElectionBaseID]);
   const resultsElectionRaceCurrent = useMemo(() => convertElectionRaceIDToObject(resultsElectionRaceCurrentID), [resultsElectionRaceCurrentID]);
-  const resultsElectionRacePervious = useMemo(() => convertElectionRaceIDToObject(resultsElectionRacePerviousID), [resultsElectionRacePerviousID]);
+  const resultsElectionRacePrevious = useMemo(() => convertElectionRaceIDToObject(resultsElectionRacePreviousID), [resultsElectionRacePreviousID]);
 
   // Use TanStack Query hooks for data fetching
   const stateQuery = useElectionDataQuery({
     absenteeElectionCurrent: absenteeElectionCurrent || null,
     absenteeElectionBase: absenteeElectionBase || null,
     resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
-    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "state",
     isCountyLevel: false,
     enabled: true,
@@ -103,7 +69,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     absenteeElectionCurrent: absenteeElectionCurrent || null,
     absenteeElectionBase: absenteeElectionBase || null,
     resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
-    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "county",
     isCountyLevel: true,
     enabled: true,
@@ -116,7 +82,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     absenteeElectionCurrent: absenteeElectionCurrent || null,
     absenteeElectionBase: absenteeElectionBase || null,
     resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
-    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "precinct",
     isCountyLevel: false,
     enabled: !isCountyLevel,
@@ -145,7 +111,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
       currentAbsenteeElection: absenteeElectionCurrent,
       baseAbsenteeElection: absenteeElectionBase,
       currentElectionRace: resultsElectionRaceCurrent,
-      previousElectionRace: resultsElectionRacePervious,
+      previousElectionRace: resultsElectionRacePrevious,
       elections: elections as Election[],
       statewideResults: statewideElectionData,
       locationResults: activeLocationResults,
@@ -158,7 +124,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
     absenteeElectionCurrent,
     absenteeElectionBase,
     resultsElectionRaceCurrent,
-    resultsElectionRacePervious,
+    resultsElectionRacePrevious,
     statewideElectionData,
     activeLocationResults,
     countyElectionData,
@@ -202,13 +168,12 @@ const convertElectionRaceIDToObject = (electionRaceID: string | undefined): Elec
   if (raceMatches.length !== 1) return undefined;
 
   const raceData = raceMatches[0];
-  const race: ElectionRace = {
+  return {
     name: raceData.name,
     republican: raceData.republican,
     democratic: raceData.democratic,
-    election: election,
+    election,
   };
-  return race;
 };
 
 const convertElectionIDToObject = (electionID: string | undefined): Election | undefined => {

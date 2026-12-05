@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useSearch, useParams, Link } from "@tanstack/react-router";
+import { buildViewPath, decodeCountyParam } from "@/lib/routes";
 // import { SettingOutlined, MenuOutlined, TableOutlined, DotChartOutlined, GlobalOutlined } from "@ant-design/icons";
 import {
   SlidersHorizontal as SettingOutlined,
@@ -50,25 +51,25 @@ const navLinkClass =
 function NavMenu({ updateShowOptions, showOptions }) {
   const search = useSearch({ strict: false });
   const params = useParams({ strict: false });
-  const countyPrefix = params.county ? `/counties/${params.county}` : "";
+  const countyFilter = decodeCountyParam(params.county);
 
   return (
     <div className="z-[999] bg-[#333] absolute left-0 top-10 w-screen py-2.5 md:relative md:bg-transparent md:top-0 md:w-auto md:p-0">
       <ul className="list-none m-0 p-0 overflow-hidden md:flex md:items-center">
         <li className={navItemClass}>
-          <Link to={`${countyPrefix}/maps`} search={search} className={navLinkClass}>
+          <Link to={buildViewPath("map", countyFilter)} search={search} className={navLinkClass}>
             <GlobalOutlined className="mr-2 md:mr-1 h-4 w-4" />
             Map
           </Link>
         </li>
         <li className={navItemClass}>
-          <Link to={`${countyPrefix}/scatter`} search={search} className={navLinkClass}>
+          <Link to={buildViewPath("scatter", countyFilter)} search={search} className={navLinkClass}>
             <DotChartOutlined className="mr-2 md:mr-1 h-4 w-4" />
             Scatter Plot
           </Link>
         </li>
         <li className={navItemClass}>
-          <Link to={`${countyPrefix}/table`} search={search} className={navLinkClass}>
+          <Link to={buildViewPath("table", countyFilter)} search={search} className={navLinkClass}>
             <TableOutlined className="mr-2 md:mr-1 h-4 w-4" />
             Table
           </Link>

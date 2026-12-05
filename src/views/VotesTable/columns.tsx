@@ -113,7 +113,7 @@ export function idColumnBuilder(
             className="text-left underline hover:no-underline"
             onClick={() => {
               const countyName = getValue<string>();
-              navigate({ to: `/counties/${encodeURIComponent(countyName)}/table` });
+              navigate({ to: `/counties/${encodeURIComponent(countyName)}/table`, search: true });
               updateIsCountyLevel(false);
               updateActiveSelection(countyName);
             }}

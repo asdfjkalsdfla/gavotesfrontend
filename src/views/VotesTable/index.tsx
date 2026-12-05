@@ -55,7 +55,7 @@ export default function VotesTable({ isCountyLevel, countyFilter, updateIsCounty
               type="button"
               className="text-left underline hover:no-underline"
               onClick={() => {
-                navigate({ to: "/table" });
+                navigate({ to: "/table", search: true });
                 updateActiveSelection(null);
                 updateIsCountyLevel(true);
               }}
