@@ -11,10 +11,10 @@ import {
 } from "./mapUtils.js";
 
 describe("mapUtils - createColorFunction", () => {
-  describe("Vote Share (electionResultPerRepublicanPer)", () => {
+  describe("Vote Share (voteShare)", () => {
     const mockLocationResults = new Map();
     const { colorFunction, scaleToColorFunction, scaleMin, scaleMax } = createColorFunction(
-      "electionResultPerRepublicanPer",
+      "voteShare",
       true,
       mockLocationResults,
     );
@@ -97,26 +97,26 @@ describe("mapUtils - createColorFunction", () => {
   describe("Scatter plot approaches (vote margin & shift)", () => {
     it("returns null color functions for scatter plot modes so continuous choropleth is not rendered", () => {
       const mockLocationResults = new Map();
-      const marginResult = createColorFunction("electionResultVoteMargin", true, mockLocationResults);
+      const marginResult = createColorFunction("voteMargin", true, mockLocationResults);
       expect(marginResult.colorFunction).toBeNull();
       expect(marginResult.scaleToColorFunction).toBeNull();
 
-      const shiftResult = createColorFunction("electionResultVoteShift", true, mockLocationResults);
+      const shiftResult = createColorFunction("voteShift", true, mockLocationResults);
       expect(shiftResult.colorFunction).toBeNull();
 
-      const shiftNormResult = createColorFunction("electionResultVoteShiftNormalized", true, mockLocationResults);
+      const shiftNormResult = createColorFunction("voteShiftNormalized", true, mockLocationResults);
       expect(shiftNormResult.colorFunction).toBeNull();
     });
   });
 
-  describe("Vote shift (electionResultPerRepublicanPerShift)", () => {
+  describe("Vote shift (voteSwing)", () => {
     it("creates symmetric scale centered at 0 with negative mapped to red and positive to blue", () => {
       const mockLocationResults = new Map([
         ["1", { electionResultsComparison: { perShiftDemocratic: -0.15 } }],
         ["2", { electionResultsComparison: { perShiftDemocratic: 0.1 } }],
       ]);
       const { colorFunction, scaleMin, scaleMax } = createColorFunction(
-        "electionResultPerRepublicanPerShift",
+        "voteSwing",
         true,
         mockLocationResults,
       );
@@ -143,7 +143,7 @@ describe("mapUtils - createElevationFunction", () => {
     expect(elevationMax).toBe(0);
   });
 
-  describe("Dynamic scaling across election years (turnoutAbsSameDay)", () => {
+  describe("Dynamic scaling across election years (absenteeTurnoutSameDay)", () => {
     it("dynamically calculates elevationMin and elevationMax from actual locationResults", () => {
       const mockLocationResults = new Map([
         ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.75 } }],
@@ -152,7 +152,7 @@ describe("mapUtils - createElevationFunction", () => {
       ]);
 
       const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "turnoutAbsSameDay",
+        "absenteeTurnoutSameDay",
         true,
         mockLocationResults,
       );
@@ -187,7 +187,7 @@ describe("mapUtils - createElevationFunction", () => {
       ]);
 
       const { elevationFunction: halfScaleFn } = createElevationFunction(
-        "turnoutAbsSameDay",
+        "absenteeTurnoutSameDay",
         true,
         mockLocationResults,
         0.5,
@@ -205,7 +205,7 @@ describe("mapUtils - createElevationFunction", () => {
       ]);
 
       const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "turnoutAbsSameDay",
+        "absenteeTurnoutSameDay",
         true,
         identicalResults,
       );
@@ -225,7 +225,7 @@ describe("mapUtils - createElevationFunction", () => {
       const mockLocationResults = new Map([
         ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } }],
       ]);
-      const { elevationFunction } = createElevationFunction("turnoutAbsSameDay", true, mockLocationResults);
+      const { elevationFunction } = createElevationFunction("absenteeTurnoutSameDay", true, mockLocationResults);
 
       expect(elevationFunction({ properties: {} })).toBe(0);
       expect(elevationFunction({ properties: { absenteeBallotComparison: null } })).toBe(0);
@@ -240,7 +240,7 @@ describe("mapUtils - createElevationFunction", () => {
       ]);
 
       const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "votes",
+        "absenteeVotes",
         true,
         mockLocationResults,
       );

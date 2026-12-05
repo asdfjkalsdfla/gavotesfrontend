@@ -31,7 +31,7 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={mockScale}
         scaleMin={0}
         scaleMax={1}
-        colorApproach="electionResultPerRepublicanPer"
+        colorApproach="voteShare"
         elevationApproach="none"
       />,
     );
@@ -48,7 +48,7 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={null}
         scaleMin={0}
         scaleMax={0}
-        colorApproach="electionResultVoteMargin"
+        colorApproach="voteMargin"
         elevationApproach="none"
       />,
     );
@@ -69,10 +69,10 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={mockScale}
         scaleMin={0}
         scaleMax={1}
-        colorApproach="electionResultPerRepublicanPer"
+        colorApproach="voteShare"
         elevationMin={0.73}
         elevationMax={1.57}
-        elevationApproach="turnoutAbsSameDay"
+        elevationApproach="absenteeTurnoutSameDay"
       />,
     );
 
@@ -88,7 +88,7 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={mockScale}
         scaleMin={0}
         scaleMax={1}
-        colorApproach="electionResultPerRepublicanPer"
+        colorApproach="voteShare"
         elevationMin={0.73}
         elevationMax={1.57}
         elevationApproach="none"
@@ -121,10 +121,10 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={mockScale}
         scaleMin={0}
         scaleMax={1}
-        colorApproach="electionResultPerRepublicanPer"
+        colorApproach="voteShare"
         elevationMin={0.73}
         elevationMax={1.57}
-        elevationApproach="turnoutAbsSameDay"
+        elevationApproach="absenteeTurnoutSameDay"
         turnoutFilter={{ enabled: false, operator: "gte", threshold: 1.0 }}
         onTurnoutFilterChange={onFilterChange}
         turnoutStats={{ min: 0.73, max: 1.57, matchCount: 159, totalCount: 159 }}
@@ -148,10 +148,10 @@ describe("MapScale - Render logic", () => {
         scaleToColorFunction={mockScale}
         scaleMin={0}
         scaleMax={1}
-        colorApproach="electionResultPerRepublicanPer"
+        colorApproach="voteShare"
         elevationMin={0.73}
         elevationMax={1.57}
-        elevationApproach="turnoutAbsSameDay"
+        elevationApproach="absenteeTurnoutSameDay"
         turnoutFilter={{ enabled: true, operator: "gte", threshold: 1.0 }}
         onTurnoutFilterChange={onFilterChange}
         turnoutStats={{ min: 0.73, max: 1.57, matchCount: 42, totalCount: 159 }}

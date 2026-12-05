@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { DataTable } from "../VotesTable/DataTable.tsx";
 import { DataTableColumnHeader } from "../VotesTable/DataTableColumnHeader.tsx";
 import { DataTableCellNumeric } from "../VotesTable/DataTableCellNumeric.tsx";
-import { numberFormat, numberFormatPercent } from "../../Utils.jsx";
+import { numberFormat, numberFormatPercent } from "@/lib/format";
 
 export default function VoteModeTable({ race, resultsByMode }) {
   const columnsVoteMode = useMemo(

@@ -7,18 +7,16 @@ import { Chart } from "@tanstack/react-charts";
 import { SimpleLinearRegression } from "ml-regression-simple-linear";
 import { useElectionData } from "../../context/ElectionDataProvider.tsx";
 import { useScatterPreference } from "./PreferenceContext.tsx";
-import { quantile } from "../..//Utils.jsx";
-import { DATA_PROPERTY_ACCESSORS, AXIS_LABELS } from "./dataTransformers.ts";
+import { quantile } from "@/lib/math";
+import { formatMetricValue, getMetricLabel, getMetricValue } from "@/config/metrics";
 import "./VotesScatter.css";
 
-const MIN_ZOOM = 5; // adjust based on your data
+const MIN_ZOOM = 0.01; // minimum domain span when drag-zooming
 const DEFAULT_DOMAIN_X = null; // null means "infer domain from data"
 const HOVER_HIT_DISTANCE = 12; // scene pixels considered "on a dot"
 const MIN_DRAG_PX = 5; // minimum on-screen drag before a zoom box is shown
 
 const FALLBACK_CHART_HEIGHT = 480;
-
-const tickFormatter = (value) => `${value.toFixed(2)}%`;
 
 export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, updateActiveSelection }) {
   const { locationResults } = useElectionData();
@@ -31,19 +29,15 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
 
   const data = useMemo(() => {
     const pointsOnChart = [];
-    let maxX = -500;
-    let minX = 500;
-
-    // Use the centralized property accessors
-    const xProp = DATA_PROPERTY_ACCESSORS[scatterXAxis] || DATA_PROPERTY_ACCESSORS.perRepublican;
-    const yProp = DATA_PROPERTY_ACCESSORS[scatterYAxis] || DATA_PROPERTY_ACCESSORS.perRepublican;
+    let maxX = -Infinity;
+    let minX = Infinity;
 
     locationResults.forEach((point, key) => {
-      const x = xProp(point);
-      const y = yProp(point);
+      const x = getMetricValue(point, scatterXAxis);
+      const y = getMetricValue(point, scatterYAxis);
       const z = point?.electionResultsCurrent?.totalVotes;
       const id = key;
-      if (x && y) {
+      if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) {
         maxX = maxX < x ? x : maxX;
         minX = minX > x ? x : minX;
         pointsOnChart.push({ id, x, y, z, county: point?.CTYNAME, precinct: point?.PRECINCT_N });
@@ -56,7 +50,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         regressionLineData: [],
         regIntercept: 0,
         regSlope: 0,
-        defaultDomainY: [0, 100],
+        defaultDomainY: [0, 1],
       };
     }
 
@@ -75,7 +69,8 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
       pointsOnChart.map((point) => point.y),
       isCountyLevel ? [0, 1] : [0.01, 0.99],
     );
-    const defaultDomainY = [yMin - 1, yMax + 1];
+    const yPadding = Math.max((yMax - yMin) * 0.05, 0.01);
+    const defaultDomainY = [yMin - yPadding, yMax + yPadding];
     return { pointsOnChart, regressionLineData, regIntercept, regSlope, defaultDomainY };
   }, [locationResults, isCountyLevel, scatterXAxis, scatterYAxis]);
 
@@ -227,10 +222,12 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         if (x2 - x1 < MIN_ZOOM) {
           console.log("zoom cancel");
         } else {
+          const padX = (x2 - x1) * 0.05;
+          const padY = (y2 - y1) * 0.05;
           startTransition(() => {
             setCustomZoom({
-              x: [x1 - 2.5, x2 + 2.5],
-              y: [y1 - 2.5, y2 + 2.5],
+              x: [x1 - padX, x2 + padX],
+              y: [y1 - padY, y2 + padY],
             });
           });
         }
@@ -240,8 +237,10 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
   }, [startTransition]);
 
   const rMax = isCountyLevel ? 18 : 10;
-  const xAxisLabel = AXIS_LABELS[scatterXAxis] ?? AXIS_LABELS.perRepublican;
-  const yAxisLabel = AXIS_LABELS[scatterYAxis] ?? AXIS_LABELS.perRepublican;
+  const xAxisLabel = getMetricLabel(scatterXAxis, "scatter");
+  const yAxisLabel = getMetricLabel(scatterYAxis, "scatter");
+  const xTickFormatter = useCallback((value) => formatMetricValue(value, scatterXAxis), [scatterXAxis]);
+  const yTickFormatter = useCallback((value) => formatMetricValue(value, scatterYAxis), [scatterYAxis]);
 
   const definition = useMemo(() => {
     return defineChart({
@@ -267,12 +266,12 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         x: {
           scale: domainX ? scaleLinear().domain(domainX) : scaleLinear,
           grid: true,
-          axis: { label: xAxisLabel, ticks: { format: tickFormatter } },
+          axis: { label: xAxisLabel, ticks: { format: xTickFormatter } },
         },
         y: {
           scale: scaleLinear().domain(domainY),
           grid: true,
-          axis: { label: yAxisLabel, ticks: { format: tickFormatter } },
+          axis: { label: yAxisLabel, ticks: { format: yTickFormatter } },
         },
       },
       maxFocusDistance: HOVER_HIT_DISTANCE,
@@ -282,7 +281,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         items: [{ field: "county", label: "County" }, { field: "precinct", label: "Precinct" }, "x", "y"],
       },
     });
-  }, [data, domainX, domainY, isCountyLevel, rMax, xAxisLabel, yAxisLabel]);
+  }, [data, domainX, domainY, isCountyLevel, rMax, xAxisLabel, yAxisLabel, xTickFormatter, yTickFormatter]);
 
   const dragBoxStyle = useMemo(() => {
     if (!dragBox) return null;

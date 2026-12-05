@@ -1,6 +1,11 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
-import elections from "../elections.json";
+import {
+  DEFAULT_ABSENTEE_BASE_ELECTION,
+  DEFAULT_CURRENT_ELECTION,
+  DEFAULT_RESULTS_RACE_CURRENT_ID,
+  DEFAULT_RESULTS_RACE_PREVIOUS_ID,
+} from "@/config/defaults";
 
 interface ElectionSelection {
   absenteeElectionBaseID: string;
@@ -27,14 +32,13 @@ export function ElectionSelectionContextProvider({ children }: IProps) {
   // ************************************************
   // races
   const resultsElectionRaceCurrentIDParam: string | undefined = search?.resultsElectionRaceCurrentID;
-  const resultsElectionRaceCurrentIDInitial: string = resultsElectionRaceCurrentIDParam || "2026_general||US Senate";
+  const resultsElectionRaceCurrentIDInitial: string = resultsElectionRaceCurrentIDParam || DEFAULT_RESULTS_RACE_CURRENT_ID;
   const resultsElectionRacePerviousIDParam: string | undefined = search?.resultsElectionRacePerviousID;
-  const resultsElectionRacePerviousIDInitial: string = resultsElectionRacePerviousIDParam || "2024_general||President";
+  const resultsElectionRacePerviousIDInitial: string = resultsElectionRacePerviousIDParam || DEFAULT_RESULTS_RACE_PREVIOUS_ID;
 
-  const currentElection = elections.find((e) => e.isCurrentElection);
-  const [absenteeElectionCurrentID, updateAbsenteeElectionCurrentID] = useState<string>(currentElection?.name || "2026_general");
+  const [absenteeElectionCurrentID, updateAbsenteeElectionCurrentID] = useState<string>(DEFAULT_CURRENT_ELECTION);
   const absenteeElectionBaseIDParam: string | undefined = search?.absenteeElectionBaseID;
-  const [absenteeElectionBaseID, updateAbsenteeElectionBaseID] = useState<string>(absenteeElectionBaseIDParam || "2022_general");
+  const [absenteeElectionBaseID, updateAbsenteeElectionBaseID] = useState<string>(absenteeElectionBaseIDParam || DEFAULT_ABSENTEE_BASE_ELECTION);
   const [resultsElectionRaceCurrentID, updateResultsElectionRaceCurrentID] = useState<string>(resultsElectionRaceCurrentIDInitial);
   const [resultsElectionRacePerviousID, updateResultsElectionRacePerviousID] = useState<string>(resultsElectionRacePerviousIDInitial);
 

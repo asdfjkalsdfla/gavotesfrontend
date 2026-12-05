@@ -2,12 +2,80 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { useNavigate } from "@tanstack/react-router";
 import { DataTableColumnHeader } from "./DataTableColumnHeader.tsx";
 import { DataTableCellNumeric } from "./DataTableCellNumeric.tsx";
-import { numberFormat, numberFormatPercent, numberFormatRatio, RDIndicator } from "../../Utils.jsx";
-import type CombinedElectionRow from "../../lib/electionResults/CombinedElectionRow.ts";
-import type { Election, ElectionRace } from "../../lib/electionResults/types.ts";
+import { numberFormat, numberFormatPercent, numberFormatRatio } from "@/lib/format";
+import { RDIndicator } from "@/components/RDIndicator";
+import {
+  ABSENTEE_COMPARISON_TABLE_METRICS,
+  DEMOGRAPHIC_TABLE_METRICS,
+  ELECTION_COMPARISON_TABLE_METRICS,
+  METRICS,
+  getMetricLabel,
+  type MetricFormat,
+  type MetricId,
+} from "@/config/metrics";
+import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
+import type { Election, ElectionRace } from "@/lib/electionResults/types";
 import type { DataTableFeatures } from "./data-table-features.ts";
 
 type NavigateFn = ReturnType<typeof useNavigate>;
+
+function renderFormattedCell(rawValue: number | undefined, format: MetricFormat, partyPolarity: "D" | "R" = "D") {
+  const value = rawValue ?? 0;
+  const indicatorValue = partyPolarity === "R" ? -1 * value : value;
+
+  switch (format) {
+    case "percent":
+      return <DataTableCellNumeric>{numberFormatPercent.format(value)}</DataTableCellNumeric>;
+    case "ratio":
+      return <DataTableCellNumeric>{numberFormatRatio.format(value)}</DataTableCellNumeric>;
+    case "partyMargin":
+      return (
+        <DataTableCellNumeric>
+          <RDIndicator value={indicatorValue} /> {numberFormat.format(Math.abs(value))}
+        </DataTableCellNumeric>
+      );
+    case "partyPercent":
+      return (
+        <DataTableCellNumeric>
+          <RDIndicator value={indicatorValue} /> {numberFormatPercent.format(Math.abs(value))}
+        </DataTableCellNumeric>
+      );
+    case "integer":
+    default:
+      return <DataTableCellNumeric>{numberFormat.format(value)}</DataTableCellNumeric>;
+  }
+}
+
+function buildMetricColumn(metricId: MetricId, options?: { idPrefix?: string }): ColumnDef<DataTableFeatures, CombinedElectionRow> {
+  const metric = METRICS[metricId];
+  const title = getMetricLabel(metricId, "table");
+  const partyPolarity = "partyPolarity" in metric ? metric.partyPolarity : "D";
+  const getValue = "getValue" in metric ? metric.getValue : undefined;
+
+  return {
+    id: options?.idPrefix ? `${options.idPrefix}##${metricId}` : metricId,
+    meta: { title },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
+    accessorFn: (originalRow) => getValue?.(originalRow),
+    cell: ({ getValue: cellGetValue }) => renderFormattedCell(cellGetValue<number | undefined>(), metric.format, partyPolarity),
+  };
+}
+
+function buildNumericColumn(
+  id: string,
+  title: string,
+  accessorFn: (row: CombinedElectionRow) => number | undefined,
+  format: MetricFormat,
+  partyPolarity: "D" | "R" = "D",
+): ColumnDef<DataTableFeatures, CombinedElectionRow> {
+  return {
+    id,
+    meta: { title },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
+    accessorFn,
+    cell: ({ getValue }) => renderFormattedCell(getValue<number | undefined>(), format, partyPolarity),
+  };
+}
 
 export function dataColumnBuilder(
   currentAbsenteeElection: Election | undefined,
@@ -69,272 +137,71 @@ export function idColumnBuilder(
   return idColumnsParent;
 }
 
-const absenteeComparisonColumnsBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => {
-  const children: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
-    {
-      id: "turnoutAbsenteeBallotsSameDay",
-      meta: { title: "Ratio on Same Day" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatRatio.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "turnoutAbsenteeBallots",
-      meta: { title: "Ratio on All" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.absenteeBallotComparison?.turnoutAbsenteeBallots,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatRatio.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-  ];
-  return {
-    header: "Comparison of Absentee Ballots",
-    meta: { title: "Comparison of Absentee Ballots" },
-    id: "absCompare",
-    columns: children,
-  };
-};
+const absenteeComparisonColumnsBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => ({
+  header: "Comparison of Absentee Ballots",
+  meta: { title: "Comparison of Absentee Ballots" },
+  id: "absCompare",
+  columns: ABSENTEE_COMPARISON_TABLE_METRICS.map((id) => buildMetricColumn(id)),
+});
 
 const absenteeColumnsBuilder = (
   electionInfo: Election | undefined,
   absenteeElectionColumn: "absenteeCurrent" | "absenteeBase",
-): ColumnDef<DataTableFeatures, CombinedElectionRow> => {
-  const children: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
-    {
-      id: `${absenteeElectionColumn}##absenteeVotesAsOfCurrentDate`,
-      meta: { title: "At Same Days to Election" },
-      accessorFn: (originalRow) =>
+): ColumnDef<DataTableFeatures, CombinedElectionRow> => ({
+  id: `absBallots##${electionInfo?.name}`,
+  meta: { title: `Absentee Ballots - ${electionInfo?.label}` },
+  header: `Absentee Ballots - ${electionInfo?.label}`,
+  columns: [
+    buildNumericColumn(
+      `${absenteeElectionColumn}##absenteeVotesAsOfCurrentDate`,
+      "At Same Days to Election",
+      (row) =>
         absenteeElectionColumn === "absenteeBase"
-          ? (originalRow.absenteeBallotComparison?.previousVotesSameDay ?? originalRow.absenteeBase?.absenteeVotesAsOfCurrentDate)
-          : originalRow.absenteeCurrent?.totalAbsenteeVotes,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${absenteeElectionColumn}##totalAbsenteeVotes`,
-      meta: { title: "Totals" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[absenteeElectionColumn]?.totalAbsenteeVotes,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-  ];
-  return {
-    id: `absBallots##${electionInfo?.name}`,
-    meta: { title: `Absentee Ballots - ${electionInfo?.label}` },
-    header: `Absentee Ballots - ${electionInfo?.label}`,
-    columns: children,
-  };
-};
+          ? (row.absenteeBallotComparison?.previousVotesSameDay ?? row.absenteeBase?.absenteeVotesAsOfCurrentDate)
+          : row.absenteeCurrent?.totalAbsenteeVotes,
+      "integer",
+    ),
+    buildNumericColumn(`${absenteeElectionColumn}##totalAbsenteeVotes`, "Totals", (row) => row[absenteeElectionColumn]?.totalAbsenteeVotes, "integer"),
+  ],
+});
 
 const electionResultColumnsBuilder = (
   raceInfo: ElectionRace | undefined,
   raceColumn: "electionResultsCurrent" | "electionResultsBase",
-): ColumnDef<DataTableFeatures, CombinedElectionRow> => {
-  const children: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
-    {
-      id: `${raceColumn}##republican`,
-      meta: { title: `${raceInfo?.republican} (R)` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.republican,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##perRepublican`,
-      meta: { title: `${raceInfo?.republican} (R) %` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.perRepublican,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##democratic`,
-      meta: { title: `${raceInfo?.democratic} (D)` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => {
-        return originalRow[raceColumn]?.democratic;
-      },
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##perDemocratic`,
-      meta: { title: `${raceInfo?.democratic} (D) %` },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.perDemocratic,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##other`,
-      meta: { title: "Other Candidates" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.other,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##perOther`,
-      meta: { title: "Other %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.perOther,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##totalVotes`,
-      meta: { title: "Total" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.totalVotes,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormat.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: `${raceColumn}##marginDemocratic`,
-      meta: { title: "Margin" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.marginDemocratic,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(value)} {numberFormat.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-    {
-      id: `${raceColumn}##marginPerPerDemocratic`,
-      meta: { title: "Margin %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.marginPerPerDemocratic,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(value)} {numberFormatPercent.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-    {
-      id: `${raceColumn}##marginEarlyPerRepublican`,
-      meta: { title: "Early Vote Margin %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow[raceColumn]?.marginEarlyPerRepublican,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(-1 * value)} {numberFormatPercent.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-  ];
-  return {
-    id: `electionResult##${raceInfo?.election?.label}##${raceInfo?.name}`,
-    meta: { title: `${raceInfo?.election?.label} - ${raceInfo?.name}` },
-    header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-    columns: children,
-  };
-};
+): ColumnDef<DataTableFeatures, CombinedElectionRow> => ({
+  id: `electionResult##${raceInfo?.election?.label}##${raceInfo?.name}`,
+  meta: { title: `${raceInfo?.election?.label} - ${raceInfo?.name}` },
+  header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
+  columns: [
+    buildNumericColumn(`${raceColumn}##republican`, `${raceInfo?.republican} (R)`, (row) => row[raceColumn]?.republican, "integer"),
+    buildNumericColumn(`${raceColumn}##perRepublican`, `${raceInfo?.republican} (R) %`, (row) => row[raceColumn]?.perRepublican, "percent"),
+    buildNumericColumn(`${raceColumn}##democratic`, `${raceInfo?.democratic} (D)`, (row) => row[raceColumn]?.democratic, "integer"),
+    buildNumericColumn(`${raceColumn}##perDemocratic`, `${raceInfo?.democratic} (D) %`, (row) => row[raceColumn]?.perDemocratic, "percent"),
+    buildNumericColumn(`${raceColumn}##other`, "Other Candidates", (row) => row[raceColumn]?.other, "integer"),
+    buildNumericColumn(`${raceColumn}##perOther`, "Other %", (row) => row[raceColumn]?.perOther, "percent"),
+    buildNumericColumn(`${raceColumn}##totalVotes`, "Total", (row) => row[raceColumn]?.totalVotes, "integer"),
+    buildNumericColumn(`${raceColumn}##marginDemocratic`, "Margin", (row) => row[raceColumn]?.marginDemocratic, "partyMargin"),
+    buildNumericColumn(`${raceColumn}##marginPerPerDemocratic`, "Margin %", (row) => row[raceColumn]?.marginPerPerDemocratic, "partyPercent"),
+    buildNumericColumn(
+      `${raceColumn}##marginEarlyPerRepublican`,
+      "Early Vote Margin %",
+      (row) => row[raceColumn]?.marginEarlyPerRepublican,
+      "partyPercent",
+      "R",
+    ),
+  ],
+});
 
-const electionResultComparisonColumnsBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => {
-  const children: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
-    {
-      id: "perShiftDemocratic",
-      meta: { title: "Swing (Shift in R/D %)" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.electionResultsComparison?.perShiftDemocratic,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(value)} {numberFormatPercent.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-    {
-      id: "totalVotesPercent",
-      meta: { title: "% of Previous Turnout" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.electionResultsComparison?.totalVotesPercent,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "voteShiftDemocraticNormalized",
-      meta: { title: "Shift in Vote Margin (Normalized)" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.electionResultsComparison?.voteShiftDemocraticNormalized,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(value)} {numberFormat.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-    {
-      id: "perShiftRepublicanEarly",
-      meta: { title: "EV Shift in R/D %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.electionResultsComparison?.perShiftRepublicanEarly,
-      cell: ({ getValue }) => {
-        const value = getValue<number | undefined>() ?? 0;
-        return (
-          <DataTableCellNumeric>
-            {RDIndicator(-1 * value)} {numberFormatPercent.format(Math.abs(value))}
-          </DataTableCellNumeric>
-        );
-      },
-    },
-  ];
-  return {
-    id: "electionResultCompare",
-    meta: { title: "Comparison of Election Results" },
-    header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-    columns: children,
-  };
-};
+const electionResultComparisonColumnsBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => ({
+  id: "electionResultCompare",
+  meta: { title: "Comparison of Election Results" },
+  header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
+  columns: ELECTION_COMPARISON_TABLE_METRICS.map((id) => buildMetricColumn(id)),
+});
 
-const demographicColumnBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => {
-  const children: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
-    {
-      id: "demographics##whitePer",
-      meta: { title: "White %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.demographics?.whitePer,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "demographics##blackPer",
-      meta: { title: "Black %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.demographics?.blackPer,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "demographics##hispanicPer",
-      meta: { title: "Hispanic %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.demographics?.hispanicPer,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "demographics##asianPer",
-      meta: { title: "Asian %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => {
-        return originalRow?.demographics?.asianPer;
-      },
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-    {
-      id: "demographics##unknownPer",
-      meta: { title: "Unknown %" },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-      accessorFn: (originalRow) => originalRow?.demographics?.unknownPer,
-      cell: ({ getValue }) => <DataTableCellNumeric>{numberFormatPercent.format(getValue<number | undefined>() ?? 0)}</DataTableCellNumeric>,
-    },
-  ];
-  return {
-    id: "demographics",
-    meta: { title: "Demographics" },
-    header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
-    columns: children,
-  };
-};
+const demographicColumnBuilder = (): ColumnDef<DataTableFeatures, CombinedElectionRow> => ({
+  id: "demographics",
+  meta: { title: "Demographics" },
+  header: ({ column }) => <DataTableColumnHeader column={column} title={column.columnDef.meta?.title ?? ""} />,
+  columns: DEMOGRAPHIC_TABLE_METRICS.map((id) => buildMetricColumn(id, { idPrefix: "demographics" })),
+});

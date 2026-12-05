@@ -8,17 +8,17 @@ import {
 
 describe("layerUtils - shouldUseScatterPlot", () => {
   it("identifies scatter plot approaches correctly", () => {
-    expect(shouldUseScatterPlot("electionResultVoteMargin")).toBe(true);
-    expect(shouldUseScatterPlot("electionResultVoteShift")).toBe(true);
-    expect(shouldUseScatterPlot("electionResultVoteShiftNormalized")).toBe(true);
+    expect(shouldUseScatterPlot("voteMargin")).toBe(true);
+    expect(shouldUseScatterPlot("voteShift")).toBe(true);
+    expect(shouldUseScatterPlot("voteShiftNormalized")).toBe(true);
   });
 
   it("identifies standard choropleth approaches correctly", () => {
-    expect(shouldUseScatterPlot("electionResultPerRepublicanPer")).toBe(false);
-    expect(shouldUseScatterPlot("electionResultPerRepublicanPerShift")).toBe(false);
-    expect(shouldUseScatterPlot("turnoutAbsSameDay")).toBe(false);
-    expect(shouldUseScatterPlot("turnoutAbs")).toBe(false);
-    expect(shouldUseScatterPlot("votes")).toBe(false);
+    expect(shouldUseScatterPlot("voteShare")).toBe(false);
+    expect(shouldUseScatterPlot("voteSwing")).toBe(false);
+    expect(shouldUseScatterPlot("absenteeTurnoutSameDay")).toBe(false);
+    expect(shouldUseScatterPlot("absenteeTurnoutTotal")).toBe(false);
+    expect(shouldUseScatterPlot("absenteeVotes")).toBe(false);
     expect(shouldUseScatterPlot("blackPer")).toBe(false);
     expect(shouldUseScatterPlot("hispanicPer")).toBe(false);
   });
@@ -48,7 +48,7 @@ describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
 
   it("calculates radius proportional to sqrt of vote margin", () => {
     const layer = createScatterPlotLayer({
-      colorApproach: "electionResultVoteMargin",
+      colorApproach: "voteMargin",
       dataPropsOnly: sampleData,
       isCountyLevel: true,
     });
@@ -72,7 +72,7 @@ describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
 
   it("assigns blue for positive Democratic margins and red for negative Republican margins", () => {
     const layer = createScatterPlotLayer({
-      colorApproach: "electionResultVoteMargin",
+      colorApproach: "voteMargin",
       dataPropsOnly: sampleData,
       isCountyLevel: true,
       circleOpacity: 128,
@@ -91,7 +91,7 @@ describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
     expect(colorCherokee).toEqual([170, 57, 57, 128]);
   });
 
-  it("handles electionResultVoteShift comparison attributes properly", () => {
+  it("handles voteShift comparison attributes properly", () => {
     const shiftData = [
       {
         id: "13121",
@@ -106,7 +106,7 @@ describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
     ];
 
     const layer = createScatterPlotLayer({
-      colorApproach: "electionResultVoteShift",
+      colorApproach: "voteShift",
       dataPropsOnly: shiftData,
       isCountyLevel: true,
     });
@@ -120,8 +120,8 @@ describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
 describe("layerUtils - createStandardGeoLayer (3D vs 2D modes)", () => {
   it("configures 3D extrusion, wireframe, lighting material, and dark rim borders when is3DMode is true", () => {
     const layer = createStandardGeoLayer({
-      elevationApproach: "turnoutAbsSameDay",
-      colorApproach: "electionResultPerRepublicanPer",
+      elevationApproach: "absenteeTurnoutSameDay",
+      colorApproach: "voteShare",
       dataGeoJSON: { type: "FeatureCollection", features: [] },
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
@@ -141,8 +141,8 @@ describe("layerUtils - createStandardGeoLayer (3D vs 2D modes)", () => {
 
   it("flattens layer, disables extrusion/material, and adjusts opacity when in 2D flat mode", () => {
     const layer = createStandardGeoLayer({
-      elevationApproach: "turnoutAbsSameDay",
-      colorApproach: "turnoutAbsSameDay",
+      elevationApproach: "absenteeTurnoutSameDay",
+      colorApproach: "absenteeTurnoutSameDay",
       dataGeoJSON: { type: "FeatureCollection", features: [] },
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
@@ -161,7 +161,7 @@ describe("layerUtils - createStandardGeoLayer (3D vs 2D modes)", () => {
 describe("layerUtils - createMapLayers", () => {
   it("creates two layers (base geo layer and scatter layer) when scatter plot approach is used", () => {
     const layers = createMapLayers({
-      colorApproach: "electionResultVoteMargin",
+      colorApproach: "voteMargin",
       elevationApproach: "none",
       dataGeoJSON: { type: "FeatureCollection", features: [] },
       dataPropsOnly: [],
@@ -172,14 +172,14 @@ describe("layerUtils - createMapLayers", () => {
     });
 
     expect(layers.length).toBe(2);
-    expect(layers[0].id).toContain("geojson_electionResultVoteMargin");
-    expect(layers[1].id).toContain("scatter_electionResultVoteMargin");
+    expect(layers[0].id).toContain("geojson_voteMargin");
+    expect(layers[1].id).toContain("scatter_voteMargin");
   });
 
   it("creates one standard layer when continuous approach is used", () => {
     const layers = createMapLayers({
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       dataGeoJSON: { type: "FeatureCollection", features: [] },
       dataPropsOnly: [],
       updateActiveSelection: () => {},
@@ -190,13 +190,13 @@ describe("layerUtils - createMapLayers", () => {
     });
 
     expect(layers.length).toBe(1);
-    expect(layers[0].id).toContain("geojson_turnoutAbsSameDay_electionResultPerRepublicanPer");
+    expect(layers[0].id).toContain("geojson_absenteeTurnoutSameDay_voteShare");
   });
 
   it("adds a selection highlight layer when activeSelection matches a feature", () => {
     const layers = createMapLayers({
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       dataGeoJSON: {
         type: "FeatureCollection",
         features: [{ type: "Feature", properties: { id: "13121", CTYNAME: "Fulton" }, geometry: { type: "Polygon", coordinates: [] } }],
@@ -216,8 +216,8 @@ describe("layerUtils - createMapLayers", () => {
 
   it("dims and flattens features that do not match the active turnoutFilter", () => {
     const layers = createMapLayers({
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       dataGeoJSON: { type: "FeatureCollection", features: [] },
       dataPropsOnly: [],
       updateActiveSelection: () => {},

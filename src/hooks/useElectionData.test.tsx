@@ -96,15 +96,15 @@ describe("useElectionData Hook", () => {
 
     const { result } = renderHook(
       () =>
-        useElectionData(
-          mockElectionCurrent,
-          mockElectionBase,
-          mockRaceCurrent,
-          mockRacePrevious,
-          "county",
-          true,
-          true,
-        ),
+        useElectionData({
+          absenteeElectionCurrent: mockElectionCurrent,
+          absenteeElectionBase: mockElectionBase,
+          resultsElectionRaceCurrent: mockRaceCurrent,
+          resultsElectionRacePrevious: mockRacePrevious,
+          level: "county",
+          isCountyLevel: true,
+          enabled: true,
+        }),
       { wrapper: createWrapper() },
     );
 
@@ -130,15 +130,15 @@ describe("useElectionData Hook", () => {
 
     const { result } = renderHook(
       () =>
-        useElectionData(
-          mockElectionCurrent,
-          mockElectionBase,
-          mockRaceCurrent,
-          mockRacePrevious,
-          "precinct",
-          false,
-          false, // enabled = false
-        ),
+        useElectionData({
+          absenteeElectionCurrent: mockElectionCurrent,
+          absenteeElectionBase: mockElectionBase,
+          resultsElectionRaceCurrent: mockRaceCurrent,
+          resultsElectionRacePrevious: mockRacePrevious,
+          level: "precinct",
+          isCountyLevel: false,
+          enabled: false,
+        }),
       { wrapper: createWrapper() },
     );
 
@@ -184,16 +184,16 @@ describe("useElectionData Hook", () => {
 
     const { result } = renderHook(
       () =>
-        useElectionData(
-          mockElectionCurrent,
-          mockElectionBase,
-          null,
-          null,
-          "precinct",
-          false,
-          true,
-          -25, // targetDaysOut = -25 (statewide date)
-        ),
+        useElectionData({
+          absenteeElectionCurrent: mockElectionCurrent,
+          absenteeElectionBase: mockElectionBase,
+          resultsElectionRaceCurrent: null,
+          resultsElectionRacePrevious: null,
+          level: "precinct",
+          isCountyLevel: false,
+          enabled: true,
+          targetDaysOut: -25,
+        }),
       { wrapper: createWrapper() },
     );
 

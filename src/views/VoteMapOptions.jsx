@@ -9,46 +9,18 @@ import { useElectionData } from "../context/ElectionDataProvider.tsx";
 import { useMapPreference } from "./VotesMap/PreferenceContext.tsx";
 import { useScatterPreference } from "./VotesScatter/PreferenceContext.tsx";
 import { useSummaryPreferences } from "./VotesSummary/PreferenceContext.tsx";
+import {
+  MAP_COLOR_METRICS,
+  MAP_ELEVATION_METRICS,
+  SCATTER_X_METRICS,
+  SCATTER_Y_METRICS,
+  getMetricSelectItems,
+} from "@/config/metrics";
 
-const SCATTER_X_AXIS_OPTIONS = {
-  electionResultPerRepublicanPer: "Current Election Vote Share",
-  perRBase: "Previous Election Vote Share",
-  perShiftRepublican: "Vote Swing (Shift in R/D %)",
-  whitePer: "White %",
-  blackPer: "Black %",
-  hispanicPer: "Hispanic %",
-};
-
-const SCATTER_Y_AXIS_OPTIONS = {
-  electionResultPerRepublicanPer: "Current Election Vote Share",
-  perRBase: "Previous Election Vote Share",
-  perShiftRepublican: "Vote Swing (Shift in R/D %)",
-  totalVotesPercent: "% of Previous Turnout",
-  totalVotesRepublicanPercent: "Change in R Turnout",
-  totalVotesDemocraticPercent: "Change in D Turnout",
-  turnoutAbsSameDay: "Absentee Votes @ Same Day",
-  turnoutAbsenteeBallots: "% of Absentee Votes",
-};
-
-const COLOR_APPROACH_OPTIONS = {
-  electionResultPerRepublicanPer: "Vote Share",
-  electionResultVoteMargin: "Vote Margin",
-  electionResultPerRepublicanPerShift: "Vote Swing (Shift in R/D %)",
-  totalVotesPercent: "% of Previous Turnout",
-  electionResultVoteShiftNormalized: "Shift in Vote Margin (normalized)",
-  blackPer: "Black %",
-  hispanicPer: "Hispanic %",
-  turnoutAbsSameDay: "Absentee Votes @ Same Day",
-  turnoutAbs: "% of Total Votes",
-  votes: "Current Votes",
-};
-
-const ELEVATION_APPROACH_OPTIONS = {
-  turnoutAbsSameDay: "Absentee Votes @ Same Day",
-  turnoutAbs: "% of Total Votes",
-  votes: "Current Votes",
-  none: "None",
-};
+const SCATTER_X_AXIS_OPTIONS = getMetricSelectItems(SCATTER_X_METRICS, "scatter");
+const SCATTER_Y_AXIS_OPTIONS = getMetricSelectItems(SCATTER_Y_METRICS, "scatter");
+const COLOR_APPROACH_OPTIONS = getMetricSelectItems(MAP_COLOR_METRICS, "map");
+const ELEVATION_APPROACH_OPTIONS = getMetricSelectItems(MAP_ELEVATION_METRICS, "map");
 
 export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
   const {
@@ -123,14 +95,11 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="electionResultPerRepublicanPer">Current Election Vote Share</SelectItem>
-                      <SelectItem value="perRBase">Previous Election Vote Share</SelectItem>
-                      <SelectItem value="perShiftRepublican">Vote Swing (Shift in R/D %)</SelectItem>
-                      {/* <SelectItem value="perShiftRepublicanEarly">Shift in Early Vote R/D %</SelectItem> */}
-                      {/* <SelectItem value="totalVotesRepublicanPercent">Change in R Votes</SelectItem> */}
-                      <SelectItem value="whitePer">White %</SelectItem>
-                      <SelectItem value="blackPer">Black %</SelectItem>
-                      <SelectItem value="hispanicPer">Hispanic %</SelectItem>
+                      {Object.entries(SCATTER_X_AXIS_OPTIONS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -147,14 +116,11 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="electionResultPerRepublicanPer">Current Election Vote Share</SelectItem>
-                      <SelectItem value="perRBase">Previous Election Vote Share</SelectItem>
-                      <SelectItem value="perShiftRepublican">Vote Swing (Shift in R/D %)</SelectItem>
-                      <SelectItem value="totalVotesPercent">% of Previous Turnout</SelectItem>
-                      <SelectItem value="totalVotesRepublicanPercent">Change in R Turnout</SelectItem>
-                      <SelectItem value="totalVotesDemocraticPercent">Change in D Turnout</SelectItem>
-                      <SelectItem value="turnoutAbsSameDay">Absentee Votes @ Same Day</SelectItem>
-                      <SelectItem value="turnoutAbsenteeBallots">% of Absentee Votes</SelectItem>
+                      {Object.entries(SCATTER_Y_AXIS_OPTIONS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -163,7 +129,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             {displayType === "map" && (
               <>
                 <div className="flex flex-col space-y-1.5">
-                  <label htmlFor="elevationApproach">Colors Show</label>
+                  <label htmlFor="colorApproach">Colors Show</label>
                   <Select
                     onValueChange={(value) => {
                       updateColorApproach(value);
@@ -175,17 +141,11 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                       <SelectValue placeholder="Color Based On" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="electionResultPerRepublicanPer">Vote Share</SelectItem>
-                      <SelectItem value="electionResultVoteMargin">Vote Margin</SelectItem>
-                      <SelectItem value="electionResultPerRepublicanPerShift">Vote Swing (Shift in R/D %)</SelectItem>
-                      <SelectItem value="totalVotesPercent">% of Previous Turnout</SelectItem>
-                      {/* <SelectItem value="electionResultVoteShift">Shift in Vote Margin</SelectItem> */}
-                      <SelectItem value="electionResultVoteShiftNormalized">Shift in Vote Margin (normalized)</SelectItem>
-                      <SelectItem value="blackPer">Black %</SelectItem>
-                      <SelectItem value="hispanicPer">Hispanic %</SelectItem>
-                      <SelectItem value="turnoutAbsSameDay">Absentee Votes @ Same Day</SelectItem>
-                      <SelectItem value="turnoutAbs">% of Total Votes</SelectItem>
-                      <SelectItem value="votes">Current Votes</SelectItem>
+                      {Object.entries(COLOR_APPROACH_OPTIONS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -202,10 +162,11 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
                       <SelectValue placeholder="Elevation Based On" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="turnoutAbsSameDay">Absentee Votes @ Same Day</SelectItem>
-                      <SelectItem value="turnoutAbs">% of Total Votes</SelectItem>
-                      <SelectItem value="votes">Current Votes</SelectItem>
-                      <SelectItem value="none">None</SelectItem>
+                      {Object.entries(ELEVATION_APPROACH_OPTIONS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -237,7 +198,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
             </Select>
           </div>
           <div className="flex flex-col space-y-1.5">
-            <label htmlFor="baseElection">Compared to </label>
+            <label htmlFor="prevElection">Compared to </label>
             <Select
               value={resultsElectionRacePerviousID}
               onValueChange={(value) => {
@@ -263,7 +224,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }) {
           <div className="mb-5">
             <div className="flex font-bold">Absentee Ballots</div>
             <div className="flex flex-col space-y-1.5">
-              <label htmlFor="baseElection">Compared to </label>
+              <label htmlFor="comparedTo">Compared to </label>
               <Select
                 placeholder="Base Election"
                 value={absenteeElectionBaseID}

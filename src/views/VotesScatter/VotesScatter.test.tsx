@@ -121,7 +121,7 @@ describe("VotesScatterPlot", () => {
         {
           id: "FULTON",
           CTYNAME: "Fulton",
-          electionResultsCurrent: { perRepublican: 27.5, totalVotes: 500000 },
+          electionResultsCurrent: { perDemocratic: 0.725, perRepublican: 0.275, totalVotes: 500000 },
           absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.2 },
         } as unknown as CombinedElectionRow,
       ],
@@ -130,7 +130,7 @@ describe("VotesScatterPlot", () => {
         {
           id: "GWINNETT",
           CTYNAME: "Gwinnett",
-          electionResultsCurrent: { perRepublican: 41.2, totalVotes: 380000 },
+          electionResultsCurrent: { perDemocratic: 0.588, perRepublican: 0.412, totalVotes: 380000 },
           absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.9 },
         } as unknown as CombinedElectionRow,
       ],

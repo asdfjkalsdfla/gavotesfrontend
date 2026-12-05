@@ -1,18 +1,6 @@
 import React, { useMemo } from "react";
-import { numberFormatPercent, numberFormatRatio, numberFormat } from "../../Utils";
-
-const COLOR_NAMES = {
-  electionResultPerRepublicanPer: "Vote Share (Rep / Dem)",
-  electionResultVoteMargin: "Vote Margin",
-  electionResultPerRepublicanPerShift: "Vote Swing (Shift in R/D %)",
-  totalVotesPercent: "% of Previous Turnout",
-  electionResultVoteShiftNormalized: "Shift in Vote Margin (normalized)",
-  blackPer: "Black Population %",
-  hispanicPer: "Hispanic Population %",
-  turnoutAbsSameDay: "Absentee Votes @ Same Day",
-  turnoutAbs: "% of Total Votes",
-  votes: "Total Absentee Votes",
-};
+import { MAP_BUBBLE_METRICS, getMetric, getMetricLabel } from "@/config/metrics";
+import { numberFormatPercent, numberFormatRatio, numberFormat } from "@/lib/format";
 
 export const toCssColor = (color) => {
   if (!color) return "transparent";
@@ -40,10 +28,7 @@ export default function MapScale({
   turnoutStats,
   isCountyLevel = true,
 }) {
-  const isScatterPlot =
-    colorApproach === "electionResultVoteMargin" ||
-    colorApproach === "electionResultVoteShiftNormalized" ||
-    colorApproach === "electionResultVoteShift";
+  const isScatterPlot = MAP_BUBBLE_METRICS.has(colorApproach);
 
   const gradientStyle = useMemo(() => {
     if (!scaleToColorFunction || isScatterPlot) return null;
@@ -56,24 +41,16 @@ export default function MapScale({
     return `linear-gradient(to right, ${stops.join(", ")})`;
   }, [scaleToColorFunction, isScatterPlot]);
 
-  const formatColorValue = (val) => {
+  const formatMetricValue = (val, metricId) => {
     if (val === undefined || val === null) return "";
-    if (colorApproach === "turnoutAbsSameDay" || colorApproach === "turnoutAbs") {
-      return `${numberFormatRatio.format(val)}×`;
-    }
-    if (colorApproach === "votes") {
-      return numberFormat.format(val);
-    }
+    const format = getMetric(metricId)?.format;
+    if (format === "ratio") return `${numberFormatRatio.format(val)}×`;
+    if (format === "integer") return numberFormat.format(val);
     return numberFormatPercent.format(val);
   };
 
-  const formatElevation = (val) => {
-    if (val === undefined || val === null) return "";
-    if (elevationApproach === "turnoutAbsSameDay" || elevationApproach === "turnoutAbs") {
-      return `${numberFormatRatio.format(val)}×`;
-    }
-    return numberFormat.format(val);
-  };
+  const formatColorValue = (val) => formatMetricValue(val, colorApproach);
+  const formatElevation = (val) => formatMetricValue(val, elevationApproach);
 
   const showElevationScale =
     !isScatterPlot &&
@@ -83,13 +60,13 @@ export default function MapScale({
     elevationMax !== undefined;
 
   const isTurnoutElevation =
-    elevationApproach === "turnoutAbsSameDay" || elevationApproach === "turnoutAbs";
+    elevationApproach === "absenteeTurnoutSameDay" || elevationApproach === "absenteeTurnoutTotal";
 
   const showTurnoutFilter = Boolean(
     turnoutFilter &&
       onTurnoutFilterChange &&
       ((showElevationScale && isTurnoutElevation) ||
-        colorApproach === "turnoutAbsSameDay" ||
+        colorApproach === "absenteeTurnoutSameDay" ||
         turnoutFilter?.enabled),
   );
 
@@ -267,7 +244,7 @@ export default function MapScale({
       {isScatterPlot && (
         <div>
           <div style={{ fontSize: "11px", fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-            {COLOR_NAMES[colorApproach] || "Vote Margin"}
+            {getMetric(colorApproach) ? getMetricLabel(colorApproach, "legend") : "Vote Margin"}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 4 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -307,7 +284,7 @@ export default function MapScale({
       {gradientStyle && (
         <div>
           <div style={{ fontSize: "11px", fontWeight: 600, color: "#334155", marginBottom: 5 }}>
-            {COLOR_NAMES[colorApproach] || "Color Scale"}
+            {getMetric(colorApproach) ? getMetricLabel(colorApproach, "legend") : "Color Scale"}
           </div>
           <div
             style={{
@@ -318,13 +295,13 @@ export default function MapScale({
               boxShadow: "inset 0 0 0 1px rgba(0, 0, 0, 0.1)",
             }}
           />
-          {colorApproach === "electionResultPerRepublicanPer" ? (
+          {colorApproach === "voteShare" ? (
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: "11px" }}>
               <span style={{ color: "#b91c1c", fontWeight: 600 }}>R 100%</span>
               <span style={{ color: "#64748b" }}>Tie</span>
               <span style={{ color: "#1d4ed8", fontWeight: 600 }}>D 100%</span>
             </div>
-          ) : colorApproach === "electionResultPerRepublicanPerShift" ? (
+          ) : colorApproach === "voteSwing" ? (
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: "11px" }}>
               <span style={{ color: "#b91c1c", fontWeight: 600 }}>
                 R +{numberFormatPercent.format(Math.abs(scaleMin))}
@@ -364,7 +341,7 @@ export default function MapScale({
             }}
           >
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <span>Height: {elevationApproach === "votes" ? "Absentee Votes" : "Turnout Ratio"}</span>
+              <span>Height: {elevationApproach === "absenteeVotes" ? "Absentee Votes" : "Turnout Ratio"}</span>
               <span
                 aria-hidden="true"
                 style={{ display: "inline-flex", alignItems: "flex-end", gap: 2, height: 12 }}

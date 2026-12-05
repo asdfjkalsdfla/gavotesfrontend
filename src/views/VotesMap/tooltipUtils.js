@@ -1,43 +1,10 @@
-import { numberFormat, numberFormatPercent, numberFormatRatio } from "../../Utils";
+import { numberFormat, numberFormatPercent } from "@/lib/format";
+import { formatMetricValue, getMetric, getMetricValue } from "@/config/metrics";
 
-const getColorValue = (lookup, colorApproach) => {
-  if (lookup[colorApproach] !== undefined) return lookup[colorApproach];
-  switch (colorApproach) {
-    case "electionResultVoteMargin":
-      return lookup.electionResultsCurrent?.marginDemocratic;
-    case "electionResultVoteShift":
-      return lookup.electionResultsComparison?.voteShiftDemocratic;
-    case "electionResultVoteShiftNormalized":
-      return lookup.electionResultsComparison?.voteShiftDemocraticNormalized;
-    case "electionResultPerRepublicanPerShift":
-      return lookup.electionResultsComparison?.perShiftDemocratic;
-    case "turnoutAbsSameDay":
-      return lookup.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay;
-    case "turnoutAbs":
-      return lookup.absenteeBallotComparison?.turnoutAbsenteeBallots;
-    case "totalVotesPercent":
-      return lookup.electionResultsComparison?.totalVotesPercent;
-    case "hispanicPer":
-      return lookup.demographics?.hispanicPer;
-    case "blackPer":
-      return lookup.demographics?.blackPer;
-    default:
-      return lookup.electionResultsCurrent?.perDemocratic;
-  }
-};
-
-const getElevationValue = (lookup, elevationApproach) => {
-  if (lookup[elevationApproach] !== undefined) return lookup[elevationApproach];
-  switch (elevationApproach) {
-    case "turnoutAbsSameDay":
-      return lookup.absenteeBallotComparison?.turnoutAbsenteeBallotsSameDay;
-    case "turnoutAbs":
-      return lookup.absenteeBallotComparison?.turnoutAbsenteeBallots;
-    case "votes":
-      return lookup.absenteeCurrent?.totalAbsenteeVotes;
-    default:
-      return undefined;
-  }
+const resolveMetricValue = (lookup, metricId) => {
+  if (!metricId || metricId === "none") return undefined;
+  if (lookup[metricId] !== undefined) return lookup[metricId];
+  return getMetricValue(lookup, metricId);
 };
 
 /**
@@ -54,8 +21,8 @@ export const createMapTooltip = ({ object, colorApproach, elevationApproach, upd
   }
 
   const lookup = object.properties ? object.properties : object;
-  const colorVal = getColorValue(lookup, colorApproach);
-  const elevationVal = elevationApproach !== "none" ? getElevationValue(lookup, elevationApproach) : undefined;
+  const colorVal = resolveMetricValue(lookup, colorApproach);
+  const elevationVal = elevationApproach !== "none" ? resolveMetricValue(lookup, elevationApproach) : undefined;
 
   const hasColorData = colorVal !== undefined && colorVal !== null;
   const hasElevationData = elevationVal !== undefined && elevationVal !== null;
@@ -69,41 +36,11 @@ export const createMapTooltip = ({ object, colorApproach, elevationApproach, upd
     ? `<div style="font-weight: 700; font-size: 13px; color: #f8fafc; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid rgba(148, 163, 184, 0.25);">${name}</div>`
     : "";
 
-  const formatColorValue = (value) => {
-    if (colorApproach === "electionResultVoteMargin" || colorApproach === "electionResultVoteShift" || colorApproach === "electionResultVoteShiftNormalized") {
-      const party = value > 0 ? "D+" : value < 0 ? "R+" : "";
-      return `${party}${numberFormat.format(Math.abs(value))}`;
-    }
-    if (colorApproach === "turnoutAbsSameDay" || colorApproach === "turnoutAbs") {
-      return `${numberFormatRatio.format(value)}×`;
-    }
-    if (colorApproach === "votes") {
-      return numberFormat.format(value);
-    }
-    if (colorApproach === "electionResultPerRepublicanPer") {
-      if (value > 0.5) {
-        return `D ${numberFormatPercent.format(value)}`;
-      }
-      if (value < 0.5) {
-        return `R ${numberFormatPercent.format(1 - value)}`;
-      }
-      return `Tie (${numberFormatPercent.format(value)})`;
-    }
-    return numberFormatPercent.format(value);
-  };
-
-  const formatElevationValue = (value) => {
-    if (elevationApproach === "turnoutAbsSameDay" || elevationApproach === "turnoutAbs") {
-      return `${numberFormatRatio.format(value)}×`;
-    }
-    return numberFormat.format(value);
-  };
-
   const colorHtml = hasColorData
-    ? `<div style="font-size: 12px; color: #f8fafc; font-weight: 500; line-height: 1.45;">Color: ${formatColorValue(colorVal)}</div>`
+    ? `<div style="font-size: 12px; color: #f8fafc; font-weight: 500; line-height: 1.45;">Color: ${formatMetricValue(colorVal, colorApproach)}</div>`
     : "";
   const elevationHtml = hasElevationData
-    ? `<div style="font-size: 12px; color: #cbd5e1; font-weight: 500; line-height: 1.45;">Height: ${formatElevationValue(elevationVal)}</div>`
+    ? `<div style="font-size: 12px; color: #cbd5e1; font-weight: 500; line-height: 1.45;">Height: ${formatMetricValue(elevationVal, elevationApproach)}</div>`
     : "";
 
   return {
@@ -130,8 +67,8 @@ export const shouldShowTooltip = (object, colorApproach, elevationApproach) => {
   if (!object) return false;
 
   const lookup = object.properties ? object.properties : object;
-  const colorVal = getColorValue(lookup, colorApproach);
-  const elevationVal = elevationApproach !== "none" ? getElevationValue(lookup, elevationApproach) : undefined;
+  const colorVal = resolveMetricValue(lookup, colorApproach);
+  const elevationVal = elevationApproach !== "none" ? resolveMetricValue(lookup, elevationApproach) : undefined;
 
   return (colorVal !== undefined && colorVal !== null) || (elevationVal !== undefined && elevationVal !== null);
 };
@@ -140,5 +77,5 @@ export const shouldShowTooltip = (object, colorApproach, elevationApproach) => {
  * Formats a value based on the color approach type
  */
 export const formatTooltipValue = (value, colorApproach) => {
-  return colorApproach === "electionResultVoteShift" ? numberFormat.format(value) : numberFormatPercent.format(value);
+  return getMetric(colorApproach)?.format === "partyMargin" ? numberFormat.format(value) : numberFormatPercent.format(value);
 };

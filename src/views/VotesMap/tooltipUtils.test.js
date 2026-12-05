@@ -11,8 +11,8 @@ describe("tooltipUtils - createMapTooltip", () => {
   it("returns null and clears active hover when object is null", () => {
     const tooltip = createMapTooltip({
       object: null,
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       updateActiveHover,
     });
 
@@ -27,7 +27,7 @@ describe("tooltipUtils - createMapTooltip", () => {
 
     createMapTooltip({
       object: feature,
-      colorApproach: "electionResultPerRepublicanPer",
+      colorApproach: "voteShare",
       elevationApproach: "none",
       updateActiveHover,
     });
@@ -46,7 +46,7 @@ describe("tooltipUtils - createMapTooltip", () => {
 
     const tooltip = createMapTooltip({
       object: featureRep,
-      colorApproach: "electionResultPerRepublicanPer",
+      colorApproach: "voteShare",
       elevationApproach: "none",
       updateActiveHover,
     });
@@ -66,7 +66,7 @@ describe("tooltipUtils - createMapTooltip", () => {
 
     const tooltip = createMapTooltip({
       object: featureDem,
-      colorApproach: "electionResultPerRepublicanPer",
+      colorApproach: "voteShare",
       elevationApproach: "none",
       updateActiveHover,
     });
@@ -85,7 +85,7 @@ describe("tooltipUtils - createMapTooltip", () => {
     };
     const tooltipDem = createMapTooltip({
       object: featureDem,
-      colorApproach: "electionResultVoteMargin",
+      colorApproach: "voteMargin",
       elevationApproach: "none",
       updateActiveHover,
     });
@@ -100,7 +100,7 @@ describe("tooltipUtils - createMapTooltip", () => {
     };
     const tooltipRep = createMapTooltip({
       object: featureRep,
-      colorApproach: "electionResultVoteMargin",
+      colorApproach: "voteMargin",
       elevationApproach: "none",
       updateActiveHover,
     });
@@ -119,8 +119,8 @@ describe("tooltipUtils - createMapTooltip", () => {
 
     const tooltip = createMapTooltip({
       object: feature,
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       updateActiveHover,
     });
 
@@ -134,8 +134,8 @@ describe("tooltipUtils - createMapTooltip", () => {
 
     const tooltip = createMapTooltip({
       object: emptyFeature,
-      colorApproach: "electionResultPerRepublicanPer",
-      elevationApproach: "turnoutAbsSameDay",
+      colorApproach: "voteShare",
+      elevationApproach: "absenteeTurnoutSameDay",
       updateActiveHover,
     });
 
@@ -145,26 +145,26 @@ describe("tooltipUtils - createMapTooltip", () => {
 
 describe("tooltipUtils - shouldShowTooltip", () => {
   it("returns false for null object or object without data", () => {
-    expect(shouldShowTooltip(null, "electionResultPerRepublicanPer", "none")).toBe(false);
-    expect(shouldShowTooltip({ properties: {} }, "electionResultPerRepublicanPer", "none")).toBe(false);
+    expect(shouldShowTooltip(null, "voteShare", "none")).toBe(false);
+    expect(shouldShowTooltip({ properties: {} }, "voteShare", "none")).toBe(false);
   });
 
   it("returns true when color or elevation data exists", () => {
     const featureWithColor = {
       properties: { electionResultsCurrent: { perDemocratic: 0.45 } },
     };
-    expect(shouldShowTooltip(featureWithColor, "electionResultPerRepublicanPer", "none")).toBe(true);
+    expect(shouldShowTooltip(featureWithColor, "voteShare", "none")).toBe(true);
 
     const featureWithElevation = {
       properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.1 } },
     };
-    expect(shouldShowTooltip(featureWithElevation, "none", "turnoutAbsSameDay")).toBe(true);
+    expect(shouldShowTooltip(featureWithElevation, "none", "absenteeTurnoutSameDay")).toBe(true);
   });
 });
 
 describe("tooltipUtils - formatTooltipValue", () => {
   it("formats percentages and vote shifts correctly", () => {
-    expect(formatTooltipValue(0.485, "electionResultPerRepublicanPer")).toBe("48.5%");
-    expect(formatTooltipValue(12500, "electionResultVoteShift")).toBe("12,500");
+    expect(formatTooltipValue(0.485, "voteShare")).toBe("48.5%");
+    expect(formatTooltipValue(12500, "voteShift")).toBe("12,500");
   });
 });

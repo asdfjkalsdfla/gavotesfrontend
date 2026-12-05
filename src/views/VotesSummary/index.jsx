@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useElectionData } from "../../context/ElectionDataProvider.tsx";
 import { useSummaryPreferences } from "./PreferenceContext.tsx";
-import { numberFormat, numberFormatPercent, numberFormatRatio, RDIndicator, formatLastUpdated, getMostRecentDate } from "../../Utils.jsx";
+import { numberFormat, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
+import { RDIndicator } from "@/components/RDIndicator";
 
 // import VotesByDateChart from "./VotesByDateChart.jsx";
 const VotesByDateChart = lazy(() => import("./VotesByDateChart.jsx"));
@@ -229,14 +230,14 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
         </div>
         <div>Vote Margin</div>
         <div className="text-right">
-          {RDIndicator(raceResult?.marginDemocratic)} {numberFormat.format(Math.abs(raceResult?.marginRepublican))} (
+          <RDIndicator value={raceResult?.marginDemocratic} /> {numberFormat.format(Math.abs(raceResult?.marginRepublican))} (
           {numberFormatPercent.format(Math.abs(raceResult?.marginPerRepublican))})
         </div>
         {raceComparison && (
           <>
             <div>Swing (Shift in R/D %)</div>
             <div className="text-right">
-              {RDIndicator(raceComparison.perShiftDemocratic)} {numberFormatPercent.format(Math.abs(raceComparison?.perShiftDemocratic))}
+              <RDIndicator value={raceComparison.perShiftDemocratic} /> {numberFormatPercent.format(Math.abs(raceComparison?.perShiftDemocratic))}
             </div>
             <div>% of Previous Turnout</div>
             <div className="text-right">{numberFormatPercent.format(raceComparison?.totalVotesPercent)}</div>
@@ -249,7 +250,7 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
             </Descriptions.Item> */}
             <div>Shift in Vote Margin (normalized)</div>
             <div className="text-right">
-              {RDIndicator(raceComparison.voteShiftDemocraticNormalized)} {numberFormat.format(Math.abs(raceComparison.voteShiftDemocraticNormalized))}
+              <RDIndicator value={raceComparison.voteShiftDemocraticNormalized} /> {numberFormat.format(Math.abs(raceComparison.voteShiftDemocraticNormalized))}
             </div>
           </>
         )}

@@ -1,16 +1,19 @@
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import * as z from "zod/mini";
-import AppLayout from "../components/AppLayout.jsx";
-import elections from "../elections.json";
-import { prefetchElectionLevelData } from "../hooks/useElectionData.ts";
+import AppLayout from "@/components/AppLayout.jsx";
+import {
+  DEFAULT_ABSENTEE_BASE_ELECTION,
+  DEFAULT_CURRENT_ELECTION,
+  DEFAULT_RESULTS_RACE_CURRENT_ID,
+  DEFAULT_RESULTS_RACE_PREVIOUS_ID,
+} from "@/config/defaults";
+import { ABSENTEE_METRICS } from "@/config/metrics";
+import { prefetchElectionLevelData } from "@/hooks/useElectionData";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
-
-const DEFAULT_CURRENT_ELECTION = elections.find((e) => e.isCurrentElection)?.name || "2026_general";
-const ABSENTEE_METRICS = new Set(["votes", "turnoutAbs", "turnoutAbsSameDay", "turnoutAbsenteeBallots"]);
 
 // Define search schema for URL parameters that apply globally
 const searchSchema = z.optional(
@@ -43,11 +46,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       (Boolean(deps.elevationApproach) && deps.elevationApproach !== "none") ||
       (Boolean(deps.colorApproach) && ABSENTEE_METRICS.has(deps.colorApproach!));
 
-    const resultsCurrentName = (deps.resultsElectionRaceCurrentID || "2026_general||US Senate").split("||")[0];
-    const resultsBaseName = (deps.resultsElectionRacePerviousID || "2024_general||President").split("||")[0];
+    const resultsCurrentName = (deps.resultsElectionRaceCurrentID || DEFAULT_RESULTS_RACE_CURRENT_ID).split("||")[0];
+    const resultsBaseName = (deps.resultsElectionRacePerviousID || DEFAULT_RESULTS_RACE_PREVIOUS_ID).split("||")[0];
     const params = {
       absenteeCurrentName: DEFAULT_CURRENT_ELECTION,
-      absenteeBaseName: "2022_general",
+      absenteeBaseName: DEFAULT_ABSENTEE_BASE_ELECTION,
       resultsCurrentName,
       resultsBaseName,
       includeAbsentee,

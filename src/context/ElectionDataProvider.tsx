@@ -9,10 +9,8 @@ import { useSummaryPreferences } from "../views/VotesSummary/PreferenceContext.t
 import type { Election, ElectionRace } from "../lib/electionResults/types.ts";
 import type CombinedElectionRow from "../lib/electionResults/CombinedElectionRow.ts";
 
-import elections from "../elections.json";
-
-const DEMOGRAPHIC_METRICS = new Set(["whitePer", "blackPer", "hispanicPer"]);
-const ABSENTEE_METRICS = new Set(["votes", "turnoutAbs", "turnoutAbsSameDay", "turnoutAbsenteeBallots"]);
+import elections from "@/elections.json";
+import { ABSENTEE_METRICS, DEMOGRAPHIC_METRICS } from "@/config/metrics";
 
 // Define the shape of our election data context
 interface ElectionDataContextValue {
@@ -79,18 +77,17 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
   const resultsElectionRacePervious = useMemo(() => convertElectionRaceIDToObject(resultsElectionRacePerviousID), [resultsElectionRacePerviousID]);
 
   // Use TanStack Query hooks for data fetching
-  const stateQuery = useElectionDataQuery(
-    absenteeElectionCurrent || null,
-    absenteeElectionBase || null,
-    resultsElectionRaceCurrent || null,
-    resultsElectionRacePervious || null,
-    "state",
-    false,
-    true,
-    undefined,
-    false,
+  const stateQuery = useElectionDataQuery({
+    absenteeElectionCurrent: absenteeElectionCurrent || null,
+    absenteeElectionBase: absenteeElectionBase || null,
+    resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
+    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    level: "state",
+    isCountyLevel: false,
+    enabled: true,
+    includeDemographics: false,
     includeAbsentee,
-  );
+  });
 
   // Extract statewide data first to provide unified statewide target day to county/precinct comparisons
   const statewideElectionData: CombinedElectionRow = useMemo(() => {
@@ -102,31 +99,31 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, displayType,
 
   const statewideTargetDaysOut = statewideElectionData?.absenteeCurrent?.latestDaysFromElection;
 
-  const countyQuery = useElectionDataQuery(
-    absenteeElectionCurrent || null,
-    absenteeElectionBase || null,
-    resultsElectionRaceCurrent || null,
-    resultsElectionRacePervious || null,
-    "county",
-    true,
-    true,
-    statewideTargetDaysOut,
+  const countyQuery = useElectionDataQuery({
+    absenteeElectionCurrent: absenteeElectionCurrent || null,
+    absenteeElectionBase: absenteeElectionBase || null,
+    resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
+    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    level: "county",
+    isCountyLevel: true,
+    enabled: true,
+    targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
-  );
+  });
 
-  const precinctQuery = useElectionDataQuery(
-    absenteeElectionCurrent || null,
-    absenteeElectionBase || null,
-    resultsElectionRaceCurrent || null,
-    resultsElectionRacePervious || null,
-    "precinct",
-    false,
-    !isCountyLevel,
-    statewideTargetDaysOut,
+  const precinctQuery = useElectionDataQuery({
+    absenteeElectionCurrent: absenteeElectionCurrent || null,
+    absenteeElectionBase: absenteeElectionBase || null,
+    resultsElectionRaceCurrent: resultsElectionRaceCurrent || null,
+    resultsElectionRacePrevious: resultsElectionRacePervious || null,
+    level: "precinct",
+    isCountyLevel: false,
+    enabled: !isCountyLevel,
+    targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
-  );
+  });
 
   const locationQuery = isCountyLevel ? countyQuery : precinctQuery;
 

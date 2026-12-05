@@ -23,6 +23,7 @@ import {
 } from "./mapUtils.js";
 import { createMapLayers, shouldUseScatterPlot } from "./layerUtils.js";
 import { createMapTooltip } from "./tooltipUtils.js";
+import { DEFAULT_COLOR_APPROACH } from "@/config/defaults";
 
 setWorkerUrl(workerUrl);
 
@@ -105,7 +106,7 @@ export default function VotesMap({
 
   // Track the user's 3D color preference so it can be restored when returning to 3D
   const last3DColorRef = useRef(
-    colorApproach !== elevationApproach ? colorApproach : "electionResultPerRepublicanPer",
+    colorApproach !== elevationApproach ? colorApproach : DEFAULT_COLOR_APPROACH,
   );
 
   // When user is in 3D mode and selects a color distinct from the elevation metric, remember it
@@ -207,7 +208,7 @@ export default function VotesMap({
       mapRef.current.flyTo({ ...PERSPECTIVE_3D, duration: 600 });
       setUserPrefersFlat(false);
       if (elevationApproach !== "none" && colorApproach === elevationApproach) {
-        const restoreColor = last3DColorRef.current || "electionResultPerRepublicanPer";
+        const restoreColor = last3DColorRef.current || DEFAULT_COLOR_APPROACH;
         if (updateColorApproach) {
           updateColorApproach(restoreColor);
         }

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import { useSearch } from "@tanstack/react-router";
+import { DEFAULT_COLOR_APPROACH, DEFAULT_ELEVATION_APPROACH } from "@/config/defaults";
 
 export interface ITurnoutFilter {
   enabled: boolean;
@@ -27,11 +28,11 @@ export function MapsPreferenceContextProvider({ children }: IProps): React.React
 
   // elevation approach
   const elevationApproachParam = search?.elevationApproach;
-  const elevationApproachInitial = elevationApproachParam || "none";
+  const elevationApproachInitial = elevationApproachParam || DEFAULT_ELEVATION_APPROACH;
 
   // color approach
   const colorApproachParam = search?.colorApproach;
-  const colorApproachInitial = colorApproachParam || "electionResultPerRepublicanPer";
+  const colorApproachInitial = colorApproachParam || DEFAULT_COLOR_APPROACH;
 
   const [elevationApproach, updateElevationApproach] = useState(elevationApproachInitial);
   const [colorApproach, updateColorApproach] = useState(colorApproachInitial);

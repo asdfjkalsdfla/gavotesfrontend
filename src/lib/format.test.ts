@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatLastUpdated, getMostRecentDate } from "./Utils.jsx";
+import { formatLastUpdated, getMostRecentDate } from "./format";
 
 describe("formatLastUpdated", () => {
   it("formats ISO string correctly into America/New_York time", () => {
@@ -40,4 +40,3 @@ describe("getMostRecentDate", () => {
     expect(getMostRecentDate(undefined, undefined)).toBeUndefined();
   });
 });
-

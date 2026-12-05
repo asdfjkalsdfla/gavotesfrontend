@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
+import { DEFAULT_SCATTER_X_AXIS, DEFAULT_SCATTER_Y_AXIS } from "@/config/defaults";
 
 interface IScatterPlotPreferenceContext {
   scatterXAxis: string;
@@ -14,8 +15,8 @@ interface IProps {
 }
 
 export function ScatterPlotPreferenceContextProvider({ children }: IProps): React.ReactNode {
-  const [scatterXAxis, updateScatterXAxis] = useState("electionResultPerRepublicanPer");
-  const [scatterYAxis, updateScatterYAxis] = useState("turnoutAbsSameDay");
+  const [scatterXAxis, updateScatterXAxis] = useState<string>(DEFAULT_SCATTER_X_AXIS);
+  const [scatterYAxis, updateScatterYAxis] = useState<string>(DEFAULT_SCATTER_Y_AXIS);
 
   const contextValue = useMemo(() => {
     const value: IScatterPlotPreferenceContext = {

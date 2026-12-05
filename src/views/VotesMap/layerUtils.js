@@ -1,4 +1,5 @@
 import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { MAP_BUBBLE_METRICS, getMetricValue } from "@/config/metrics";
 import { createTurnoutFilterPredicate } from "./mapUtils.js";
 
 // Constants for layer styling
@@ -13,16 +14,6 @@ const LAYER_STYLES = {
   SELECTED_BORDER_COLOR: [250, 204, 21, 255],
 };
 
-// Election result color approaches that use scatter plot visualization
-const SCATTER_PLOT_APPROACHES = ["electionResultVoteShift", "electionResultVoteMargin", "electionResultVoteShiftNormalized"];
-
-// Attribute mapping for different color approaches
-const ATTRIBUTE_MAPPING = {
-  electionResultVoteShift: "voteShiftDemocratic",
-  electionResultVoteShiftNormalized: "voteShiftDemocraticNormalized",
-  electionResultVoteMargin: "marginDemocratic",
-};
-
 /**
  * Creates a scatter plot layer for election result visualizations
  */
@@ -34,15 +25,8 @@ export const createScatterPlotLayer = ({
   filterPredicate = null,
   filterKey = "off",
 }) => {
-  const attributeForComparison = ATTRIBUTE_MAPPING[colorApproach];
-  const isVoteMargin = colorApproach === "electionResultVoteMargin";
-
-  const getValue = (f) => {
-    if (isVoteMargin) {
-      return f?.electionResultsCurrent?.[attributeForComparison] || 0;
-    }
-    return f?.electionResultsComparison?.[attributeForComparison] || 0;
-  };
+  const isVoteMargin = colorApproach === "voteMargin";
+  const getValue = (f) => getMetricValue(f, colorApproach) || 0;
 
   const getColor = (value) => {
     return value < 0 ? [...LAYER_STYLES.REPUBLICAN_COLOR, circleOpacity] : [...LAYER_STYLES.DEMOCRATIC_COLOR, circleOpacity];
@@ -228,7 +212,7 @@ export const createSelectionHighlightLayer = ({
  * Determines if the current color approach should use scatter plot visualization
  */
 export const shouldUseScatterPlot = (colorApproach) => {
-  return SCATTER_PLOT_APPROACHES.includes(colorApproach);
+  return MAP_BUBBLE_METRICS.has(colorApproach);
 };
 
 /**
