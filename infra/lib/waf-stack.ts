@@ -14,35 +14,35 @@ function createManagedWebAcl(scope: Construct, id: string, name: string): wafv2.
     },
     rules: [
       {
-        name: "AWS-AWSManagedRulesAmazonIpReputationList",
+        name: "RateLimitPerIp",
         priority: 0,
+        statement: {
+          rateBasedStatement: {
+            limit: 1500,
+            aggregateKeyType: "IP",
+          },
+        },
+        action: { block: {} },
+        visibilityConfig: {
+          sampledRequestsEnabled: true,
+          cloudWatchMetricsEnabled: true,
+          metricName: "RateLimitPerIp",
+        },
+      },
+      {
+        name: "AWS-AWSManagedRulesAmazonIpReputationList",
+        priority: 1,
         statement: {
           managedRuleGroupStatement: {
             vendorName: "AWS",
             name: "AWSManagedRulesAmazonIpReputationList",
           },
         },
-        overrideAction: { count: {} },
+        overrideAction: { none: {} },
         visibilityConfig: {
           sampledRequestsEnabled: true,
           cloudWatchMetricsEnabled: true,
           metricName: "AWS-AWSManagedRulesAmazonIpReputationList",
-        },
-      },
-      {
-        name: "AWS-AWSManagedRulesCommonRuleSet",
-        priority: 1,
-        statement: {
-          managedRuleGroupStatement: {
-            vendorName: "AWS",
-            name: "AWSManagedRulesCommonRuleSet",
-          },
-        },
-        overrideAction: { count: {} },
-        visibilityConfig: {
-          sampledRequestsEnabled: true,
-          cloudWatchMetricsEnabled: true,
-          metricName: "AWS-AWSManagedRulesCommonRuleSet",
         },
       },
       {
@@ -54,11 +54,27 @@ function createManagedWebAcl(scope: Construct, id: string, name: string): wafv2.
             name: "AWSManagedRulesKnownBadInputsRuleSet",
           },
         },
-        overrideAction: { count: {} },
+        overrideAction: { none: {} },
         visibilityConfig: {
           sampledRequestsEnabled: true,
           cloudWatchMetricsEnabled: true,
           metricName: "AWS-AWSManagedRulesKnownBadInputsRuleSet",
+        },
+      },
+      {
+        name: "AWS-AWSManagedRulesCommonRuleSet",
+        priority: 3,
+        statement: {
+          managedRuleGroupStatement: {
+            vendorName: "AWS",
+            name: "AWSManagedRulesCommonRuleSet",
+          },
+        },
+        overrideAction: { none: {} },
+        visibilityConfig: {
+          sampledRequestsEnabled: true,
+          cloudWatchMetricsEnabled: true,
+          metricName: "AWS-AWSManagedRulesCommonRuleSet",
         },
       },
     ],
