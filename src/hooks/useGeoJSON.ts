@@ -10,8 +10,8 @@ const fetchGeoJSON = async (geoJSONFile: string): Promise<GeoJSONFeatureCollecti
 };
 
 export const getGeoJSONFile = (countyFilter: string | null | undefined, isCountyLevel: boolean): string => {
-  if (countyFilter) return `static/shapeFiles/GA_precincts_2022_${countyFilter}_simple.json`;
-  return isCountyLevel ? "static/shapeFiles/GA_counties_simple.json" : "static/shapeFiles/GA_precincts_simple_2022.json";
+  if (countyFilter) return `static/shapeFiles/GA_precincts_2024_${countyFilter}_simple.json`;
+  return isCountyLevel ? "static/shapeFiles/GA_counties_simple.json" : "static/shapeFiles/GA_precincts_simple_2024.json";
 };
 
 export const geoJSONQueryOptions = (geoJSONFile: string) =>

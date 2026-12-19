@@ -11,7 +11,7 @@ const SHAPE_DIR = path.resolve(import.meta.dirname, "../public/static/shapeFiles
 
 function getTolerance(filename) {
   if (filename === "GA_counties_simple.json") return 0.004;
-  if (filename === "GA_precincts_simple_2022.json") return 0.0015;
+  if (filename === "GA_precincts_simple_2024.json") return 0.0015;
   return 0.0005;
 }
 
@@ -130,8 +130,8 @@ const files = fs
     (f) =>
       f.endsWith(".json") &&
       (f === "GA_counties_simple.json" ||
-        f === "GA_precincts_simple_2022.json" ||
-        f.startsWith("GA_precincts_2022_")),
+        f === "GA_precincts_simple_2024.json" ||
+        f.startsWith("GA_precincts_2024_")),
   )
   .sort();
 
@@ -147,8 +147,8 @@ for (const file of files) {
   totalNewRaw += stats.newRaw;
   if (
     file === "GA_counties_simple.json" ||
-    file === "GA_precincts_simple_2022.json" ||
-    file === "GA_precincts_2022_FULTON_simple.json"
+    file === "GA_precincts_simple_2024.json" ||
+    file === "GA_precincts_2024_FULTON_simple.json"
   ) {
     keyResults.push(stats);
   }
