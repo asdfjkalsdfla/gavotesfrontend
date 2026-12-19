@@ -2,11 +2,25 @@ name: Deploy Infrastructure
 
 on:
   workflow_call:
+    inputs:
+      target:
+        description: "Which CDK stacks to deploy (staging, prod, or all)"
+        type: string
+        default: "staging"
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Which CDK stacks to deploy"
+        type: choice
+        default: "staging"
+        options:
+          - staging
+          - prod
+          - all
 
 jobs:
   deploy-infra:
-    name: Deploy AWS CDK Stacks
+    name: Deploy AWS CDK Stacks (${{ inputs.target || 'staging' }})
     concurrency:
       group: deploy-infra
       cancel-in-progress: false
@@ -30,4 +44,21 @@ jobs:
           role-to-assume: arn:aws:iam::123871754011:role/github-build-gavotesfrontend
           aws-region: us-east-1
       - name: Deploy CDK stacks
-        run: pnpm --dir infra run deploy:all
+        env:
+          TARGET: ${{ inputs.target || 'staging' }}
+        run: |
+          case "$TARGET" in
+            staging)
+              pnpm --dir infra run deploy:staging
+              ;;
+            prod)
+              pnpm --dir infra cdk deploy GaVotesProd --require-approval never
+              ;;
+            all)
+              pnpm --dir infra run deploy:all
+              ;;
+            *)
+              echo "Unsupported target: $TARGET" >&2
+              exit 1
+              ;;
+          esac

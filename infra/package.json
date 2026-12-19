@@ -14,6 +14,7 @@
     "deploy:prod": "pnpm cdk deploy GaVotesProd",
     "deploy:latest": "pnpm cdk deploy GaVotesLatest",
     "deploy:github": "pnpm cdk deploy GaVotesGithubActions",
+    "deploy:staging": "pnpm cdk deploy GaVotesDns GaVotesCertificate GaVotesWaf GaVotesLatest GaVotesGithubActions --exclusively --require-approval never",
     "deploy:all": "pnpm cdk deploy --all --require-approval never"
   },
   "devDependencies": {
