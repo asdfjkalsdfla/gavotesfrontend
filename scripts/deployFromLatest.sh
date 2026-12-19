@@ -55,6 +55,14 @@ expire_old_assets "s3://georgiavotesvisual-latest/assets"
 # --metadata-directive REPLACE on S3-to-S3 syncs, since AWS CLI does not guess
 # MIME types for S3-to-S3 copies and resets Content-Type to binary/octet-stream.
 aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets --delete
+aws s3 sync s3://georgiavotesvisual-latest/ s3://georgiavotesvisual/ \
+  --exclude "*" \
+  --include "robots.txt" \
+  --include "sitemap.txt" \
+  --include "manifest.json" \
+  --include "favicon.ico" \
+  --include "icon-atlas.png" \
+  --include "peach.webp"
 aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/index.html \
   --content-type "text/html" \
   --cache-control "public, max-age=0, must-revalidate" \
@@ -63,5 +71,5 @@ aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/inde
 
 expire_old_assets "s3://georgiavotesvisual/assets"
 
-aws cloudfront create-invalidation --distribution-id EE4GWZ043VGRF --paths "/index.html"
+aws cloudfront create-invalidation --distribution-id EE4GWZ043VGRF --paths "/index.html" "/robots.txt"
 
