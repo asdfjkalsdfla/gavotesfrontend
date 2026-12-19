@@ -52,6 +52,7 @@ const latest = new HostingStack(app, "GaVotesLatest", {
   domainNames: ["latest.georgiavotesvisual.com"],
   originAccessControlName: "georgiavotesvisual-latest.s3.us-east-1.amazonaws.com",
   originId: "georgiavotesvisual-latest.s3-website-us-east-1.amazonaws.com",
+  noIndex: true,
 });
 latest.addStackDependency(cert);
 latest.addStackDependency(waf);

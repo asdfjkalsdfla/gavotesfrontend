@@ -14,12 +14,60 @@ interface HostingStackProps extends cdk.StackProps {
   webAclArn: string;
   /** The S3 bucket name (must be globally unique) */
   bucketName: string;
-  /** The domain names served by this distribution, e.g. ["georgiavotesvisual.com", "www.georgiavotesvisual.com"] */
+  /**
+   * The domain names served by this distribution.
+   * The first entry is the canonical domain; any additional domains 301-redirect to it.
+   * e.g. ["georgiavotesvisual.com", "www.georgiavotesvisual.com"]
+   */
   domainNames: string[];
   /** Name of the Origin Access Control resource */
   originAccessControlName: string;
   /** Origin ID on the CloudFront distribution */
   originId: string;
+  /** When true, attach an X-Robots-Tag: noindex, nofollow header on all responses (e.g. staging/latest) */
+  noIndex?: boolean;
+}
+
+function buildViewerRequestCode(canonicalDomain: string, redirectHosts: string[]): string {
+  const redirectBlock =
+    redirectHosts.length > 0
+      ? `
+  const redirectHosts = ${JSON.stringify(redirectHosts.map((h) => h.toLowerCase()))};
+  const host = request.headers.host && request.headers.host.value ? request.headers.host.value.toLowerCase() : "";
+  if (redirectHosts.includes(host)) {
+    const parts = [];
+    for (const key in request.querystring) {
+      const entry = request.querystring[key];
+      if (entry.multiValue) {
+        for (let i = 0; i < entry.multiValue.length; i++) {
+          const val = entry.multiValue[i].value;
+          parts.push(val === "" ? key : \`\${key}=\${val}\`);
+        }
+      } else {
+        parts.push(entry.value === "" ? key : \`\${key}=\${entry.value}\`);
+      }
+    }
+    const qs = parts.length > 0 ? \`?\${parts.join("&")}\` : "";
+    return {
+      statusCode: 301,
+      statusDescription: "Moved Permanently",
+      headers: {
+        location: { value: \`https://${canonicalDomain}\${request.uri}\${qs}\` },
+      },
+    };
+  }
+`
+      : "";
+
+  return `function handler(event) {
+  const request = event.request;${redirectBlock}
+  const uri = request.uri;
+  if (!uri.startsWith("/assets/") && !uri.startsWith("/static/") && !/\\.[^/]+$/.test(uri)) {
+    request.uri = "/index.html";
+  }
+  return request;
+}
+`;
 }
 
 export class HostingStack extends cdk.Stack {
@@ -45,6 +93,38 @@ export class HostingStack extends cdk.Stack {
     });
     originAccessControl.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
 
+    const [canonicalDomain, ...redirectHosts] = props.domainNames;
+    const viewerRequestFunction = new cloudfront.Function(this, "ViewerRequestFunction", {
+      comment: `SPA routing${redirectHosts.length > 0 ? ` and canonical redirect to ${canonicalDomain}` : ""}`,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(buildViewerRequestCode(canonicalDomain, redirectHosts)),
+    });
+
+    const functionAssociations: cloudfront.FunctionAssociation[] = [
+      {
+        function: viewerRequestFunction,
+        eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+      },
+    ];
+
+    if (props.noIndex) {
+      const noIndexFunction = new cloudfront.Function(this, "NoIndexResponseFunction", {
+        comment: "Adds X-Robots-Tag: noindex, nofollow to prevent search engines from indexing staging",
+        runtime: cloudfront.FunctionRuntime.JS_2_0,
+        code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  const response = event.response;
+  response.headers["x-robots-tag"] = { value: "noindex, nofollow" };
+  return response;
+}
+`),
+      });
+
+      functionAssociations.push({
+        function: noIndexFunction,
+        eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
+      });
+    }
+
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.bucket, {
@@ -55,27 +135,13 @@ export class HostingStack extends cdk.Stack {
         // Built-in cache policy: long TTL for hashed assets, respects Cache-Control headers
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        functionAssociations,
         compress: true,
       },
       domainNames: props.domainNames,
       certificate: props.certificate,
       webAclId: props.webAclArn,
       defaultRootObject: "index.html",
-      // Serve index.html for any unknown path so TanStack Router can handle routing client-side
-      errorResponses: [
-        {
-          httpStatus: 403,
-          responseHttpStatus: 200,
-          responsePagePath: "/index.html",
-          ttl: cdk.Duration.seconds(10),
-        },
-        {
-          httpStatus: 404,
-          responseHttpStatus: 200,
-          responsePagePath: "/index.html",
-          ttl: cdk.Duration.seconds(10),
-        },
-      ],
       priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_3_2025,
