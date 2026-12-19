@@ -37,7 +37,58 @@ jobs:
           name: build
           path: build/
 
+  infra-check:
+    name: Validate AWS CDK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.infra-diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect infra changes
+        id: infra-diff
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BEFORE" "${{ github.sha }}" -- infra/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          runtime: "node@26.13.1"
+          install: false
+      - name: Install infra dependencies
+        run: pnpm --dir infra install --frozen-lockfile
+      - name: Type-check CDK
+        run: pnpm --dir infra run type-check
+      - name: Synthesize CDK stacks
+        run: pnpm --dir infra run synth --quiet
+
+  deploy-infra:
+    needs: infra-check
+    if: success() && github.ref == 'refs/heads/main' && needs.infra-check.outputs.changed == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy-infra.yml
+
   deploy:
-    needs: build
-    if: success() && github.ref == 'refs/heads/main'
+    needs: [build, infra-check, deploy-infra]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      needs.infra-check.result == 'success' &&
+      (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
+      github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+      contents: read
     uses: ./.github/workflows/deploy.yml

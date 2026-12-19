@@ -10,6 +10,7 @@
     "diff": "pnpm cdk diff",
     "deploy:dns": "pnpm cdk deploy GaVotesDns",
     "deploy:cert": "pnpm cdk deploy GaVotesCertificate",
+    "deploy:waf": "pnpm cdk deploy GaVotesWaf",
     "deploy:prod": "pnpm cdk deploy GaVotesProd",
     "deploy:latest": "pnpm cdk deploy GaVotesLatest",
     "deploy:github": "pnpm cdk deploy GaVotesGithubActions",

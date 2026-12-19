@@ -1,0 +1,33 @@
+name: Deploy Infrastructure
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  deploy-infra:
+    name: Deploy AWS CDK Stacks
+    concurrency:
+      group: deploy-infra
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v3
+        with:
+          runtime: "node@26.13.1"
+          install: false
+      - name: Install infra dependencies
+        run: pnpm --dir infra install --frozen-lockfile
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::123871754011:role/github-build-gavotesfrontend
+          aws-region: us-east-1
+      - name: Deploy CDK stacks
+        run: pnpm --dir infra run deploy:all

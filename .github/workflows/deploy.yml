@@ -1,5 +1,5 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
+# Deploys built frontend artifacts to the latest (Beta) S3 bucket and invalidates CloudFront,
+# resolving target resource IDs dynamically from the GaVotesLatest CDK stack outputs.
 
 name: Deploy to Latest
 
@@ -18,8 +18,8 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - name: "Download artifact"
-        uses: actions/download-artifact@master
+      - name: Download artifact
+        uses: actions/download-artifact@v7
         with:
           name: build
           path: build/
@@ -28,17 +28,36 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123871754011:role/github-build-gavotesfrontend
           aws-region: us-east-1
+      - name: Read CDK stack outputs
+        id: cdk
+        run: |
+          BUCKET_NAME=$(aws cloudformation describe-stacks \
+            --stack-name GaVotesLatest \
+            --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" \
+            --output text)
+          DISTRIBUTION_ID=$(aws cloudformation describe-stacks \
+            --stack-name GaVotesLatest \
+            --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" \
+            --output text)
+          if [ -z "$BUCKET_NAME" ] || [ "$BUCKET_NAME" = "None" ] || [ -z "$DISTRIBUTION_ID" ] || [ "$DISTRIBUTION_ID" = "None" ]; then
+            echo "Failed to resolve GaVotesLatest stack outputs" >&2
+            exit 1
+          fi
+          echo "bucket_name=${BUCKET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "distribution_id=${DISTRIBUTION_ID}" >> "$GITHUB_OUTPUT"
       - name: Copy files to the test website with the AWS CLI
         run: |
-          aws s3 sync build/assets/ s3://georgiavotesvisual-latest/assets/ \
+          aws s3 sync build/assets/ "s3://${{ steps.cdk.outputs.bucket_name }}/assets/" \
             --cache-control "public, max-age=31536000, immutable"
-          aws s3 sync build/ s3://georgiavotesvisual-latest/ \
+          aws s3 sync build/ "s3://${{ steps.cdk.outputs.bucket_name }}/" \
             --exclude "assets/*" \
             --exclude "static/*" \
             --exclude "index.html" \
             --cache-control "public, max-age=86400"
-          aws s3 cp build/index.html s3://georgiavotesvisual-latest/index.html \
+          aws s3 cp build/index.html "s3://${{ steps.cdk.outputs.bucket_name }}/index.html" \
             --cache-control "public, max-age=0, must-revalidate"
-      - name: Update Cloudfront Distro
+      - name: Update CloudFront distribution
         run: |
-          aws cloudfront create-invalidation --distribution-id E3PTAV7LNU8JS2 --paths "/index.html"
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.cdk.outputs.distribution_id }}" \
+            --paths "/index.html"
