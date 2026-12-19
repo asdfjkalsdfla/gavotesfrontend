@@ -10,8 +10,8 @@ import { Construct } from "constructs";
 interface HostingStackProps extends cdk.StackProps {
   hostedZone: route53.IHostedZone;
   certificate: acm.ICertificate;
-  /** Optional CloudFront WAFv2 WebACL ARN */
-  webAclArn?: string;
+  /** CloudFront WAFv2 WebACL ARN */
+  webAclArn: string;
   /** The S3 bucket name (must be globally unique) */
   bucketName: string;
   /** The domain names served by this distribution, e.g. ["georgiavotesvisual.com", "www.georgiavotesvisual.com"] */

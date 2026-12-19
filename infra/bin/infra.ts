@@ -25,7 +25,7 @@ const cert = new CertificateStack(app, "GaVotesCertificate", {
 });
 cert.addStackDependency(dns);
 
-// 3. CloudFront WAFv2 WebACL (bundled with latest's CloudFront pricing plan)
+// 3. CloudFront WAFv2 WebACLs (bundled with each distribution's CloudFront Free plan)
 const waf = new WafStack(app, "GaVotesWaf", { env });
 
 // 4. Production: georgiavotesvisual.com + www.georgiavotesvisual.com
@@ -33,19 +33,21 @@ const prod = new HostingStack(app, "GaVotesProd", {
   env,
   hostedZone: dns.hostedZone,
   certificate: cert.certificate,
+  webAclArn: waf.prodWebAclArn,
   bucketName: "georgiavotesvisual",
   domainNames: ["georgiavotesvisual.com", "www.georgiavotesvisual.com"],
   originAccessControlName: "georgiavotesvisual.s3.us-east-1.amazonaws.com",
   originId: "S3-georgiavotesvisual",
 });
 prod.addStackDependency(cert);
+prod.addStackDependency(waf);
 
 // 5. Staging / latest: latest.georgiavotesvisual.com
 const latest = new HostingStack(app, "GaVotesLatest", {
   env,
   hostedZone: dns.hostedZone,
   certificate: cert.certificate,
-  webAclArn: waf.webAclArn,
+  webAclArn: waf.latestWebAclArn,
   bucketName: "georgiavotesvisual-latest",
   domainNames: ["latest.georgiavotesvisual.com"],
   originAccessControlName: "georgiavotesvisual-latest.s3.us-east-1.amazonaws.com",
