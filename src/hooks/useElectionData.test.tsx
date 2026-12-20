@@ -88,7 +88,7 @@ describe("useElectionData Hook", () => {
         // 404 because election has not taken place yet!
         return new Response("Not Found", { status: 404 });
       }
-      if (url.includes("demographics-county-2020.json")) {
+      if (url.includes("demographics-county-2024.json")) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
       return new Response("Not Found", { status: 404 });

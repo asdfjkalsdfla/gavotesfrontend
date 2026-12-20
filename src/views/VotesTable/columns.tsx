@@ -2,7 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { useNavigate } from "@tanstack/react-router";
 import { DataTableColumnHeader } from "./DataTableColumnHeader.tsx";
 import { DataTableCellNumeric } from "./DataTableCellNumeric.tsx";
-import { numberFormat, numberFormatPercent, numberFormatRatio } from "@/lib/format";
+import { numberFormat, numberFormatCurrency, numberFormatPercent, numberFormatRatio } from "@/lib/format";
 import { RDIndicator } from "@/components/RDIndicator";
 import {
   ABSENTEE_COMPARISON_TABLE_METRICS,
@@ -40,6 +40,8 @@ function renderFormattedCell(rawValue: number | undefined, format: MetricFormat,
           <RDIndicator value={indicatorValue} /> {numberFormatPercent.format(Math.abs(value))}
         </DataTableCellNumeric>
       );
+    case "currency":
+      return <DataTableCellNumeric>{rawValue !== undefined ? numberFormatCurrency.format(rawValue) : "—"}</DataTableCellNumeric>;
     case "integer":
     default:
       return <DataTableCellNumeric>{numberFormat.format(value)}</DataTableCellNumeric>;

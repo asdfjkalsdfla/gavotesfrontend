@@ -56,7 +56,7 @@ describe("Votes Table", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (url.includes("demographics-county-2020.json")) {
+      if (url.includes("demographics-county-2024.json") || url.includes("demographics-state-2024.json")) {
         return new Response(JSON.stringify([]), {
           status: 200,
           headers: { "Content-Type": "application/json" },

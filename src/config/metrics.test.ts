@@ -16,6 +16,8 @@ describe("metrics catalog", () => {
   it("derives domain and visualization sets automatically from METRICS", () => {
     expect(DEMOGRAPHIC_METRICS.has("whitePer")).toBe(true);
     expect(DEMOGRAPHIC_METRICS.has("asianPer")).toBe(true);
+    expect(DEMOGRAPHIC_METRICS.has("collegePer")).toBe(true);
+    expect(DEMOGRAPHIC_METRICS.has("medianIncome")).toBe(true);
     expect(DEMOGRAPHIC_METRICS.has("voteShare")).toBe(false);
 
     expect(ABSENTEE_METRICS.has("absenteeTurnoutSameDay")).toBe(true);
@@ -40,6 +42,8 @@ describe("metrics catalog", () => {
     const mapItems = getMetricSelectItems(MAP_COLOR_METRICS, "map");
     expect(mapItems.voteShare).toBe("Vote Share (Rep / Dem)");
     expect(mapItems.absenteeTurnoutTotal).toBe("% of Absentee Votes");
+    expect(mapItems.collegePer).toBe("College Degree (25+) %");
+    expect(mapItems.medianIncome).toBe("Median Household Income");
 
     const scatterXItems = getMetricSelectItems(SCATTER_X_METRICS, "scatter");
     expect(scatterXItems.voteShare).toBe("Vote Share (Rep / Dem)");
@@ -58,7 +62,7 @@ describe("metrics catalog", () => {
         totalVotesPercent: 1.05,
       },
       absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 },
-      demographics: { whitePer: 0.42 },
+      demographics: { whitePer: 0.42, collegePer: 0.55, medianIncome: 84250 },
     } as unknown as CombinedElectionRow;
 
     expect(getMetricValue(row, "voteShare")).toBe(0.72);
@@ -68,6 +72,8 @@ describe("metrics catalog", () => {
     expect(getMetricValue(row, "turnoutPercent")).toBe(1.05);
     expect(getMetricValue(row, "absenteeTurnoutSameDay")).toBe(1.15);
     expect(getMetricValue(row, "whitePer")).toBe(0.42);
+    expect(getMetricValue(row, "collegePer")).toBe(0.55);
+    expect(getMetricValue(row, "medianIncome")).toBe(84250);
 
     expect(formatMetricValue(0.72, "voteShare")).toBe("D 72.0%");
     expect(formatMetricValue(0.25, "voteShare")).toBe("R 75.0%");
@@ -76,5 +82,6 @@ describe("metrics catalog", () => {
     expect(formatMetricValue(140000, "voteMargin")).toBe("D+140,000");
     expect(formatMetricValue(1.15, "absenteeTurnoutSameDay")).toBe("1.15×");
     expect(formatMetricValue(0.42, "whitePer")).toBe("42.0%");
+    expect(formatMetricValue(84250, "medianIncome")).toBe("$84,250");
   });
 });

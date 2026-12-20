@@ -1,4 +1,4 @@
-import { numberFormat, numberFormatPercent } from "@/lib/format";
+import { numberFormat, numberFormatCurrency, numberFormatPercent } from "@/lib/format";
 import { formatMetricValue, getMetric, getMetricValue } from "@/config/metrics";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import type { GeoJSONFeature, MapFeatureProperties } from "./types";
@@ -104,5 +104,8 @@ export const shouldShowTooltip = (object: TooltipObject, colorApproach: string, 
  * Formats a value based on the color approach type
  */
 export const formatTooltipValue = (value: number, colorApproach: string): string => {
-  return getMetric(colorApproach)?.format === "partyMargin" ? numberFormat.format(value) : numberFormatPercent.format(value);
+  const fmt = getMetric(colorApproach)?.format;
+  if (fmt === "partyMargin") return numberFormat.format(value);
+  if (fmt === "currency") return numberFormatCurrency.format(value);
+  return numberFormatPercent.format(value);
 };

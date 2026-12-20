@@ -1,9 +1,9 @@
-import { numberFormat, numberFormatPercent, numberFormatRatio } from "@/lib/format";
+import { numberFormat, numberFormatCurrency, numberFormatPercent, numberFormatRatio } from "@/lib/format";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 
 export type MetricDomain = "electionResults" | "absentee" | "demographics" | "none";
 
-export type MetricFormat = "percent" | "integer" | "ratio" | "partyShare" | "partyMargin" | "partyPercent" | "none";
+export type MetricFormat = "percent" | "integer" | "currency" | "ratio" | "partyShare" | "partyMargin" | "partyPercent" | "none";
 
 export interface MetricDefinition {
   /** Default display label shared across dropdowns, legends, and tables. */
@@ -116,6 +116,7 @@ export const METRICS = {
   },
   whitePer: {
     label: "White %",
+    legendLabel: "White Population %",
     domain: "demographics",
     format: "percent",
     getValue: (row) => row.demographics?.whitePer,
@@ -136,15 +137,81 @@ export const METRICS = {
   },
   asianPer: {
     label: "Asian %",
+    legendLabel: "Asian Population %",
     domain: "demographics",
     format: "percent",
     getValue: (row) => row.demographics?.asianPer,
   },
-  unknownPer: {
-    label: "Unknown %",
+  otherPer: {
+    label: "Other / Multiracial %",
+    tableLabel: "Other %",
+    legendLabel: "Other / Multiracial %",
     domain: "demographics",
     format: "percent",
-    getValue: (row) => row.demographics?.unknownPer,
+    getValue: (row) => row.demographics?.otherPer,
+  },
+  femalePer: {
+    label: "Female %",
+    legendLabel: "Female Population %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.femalePer,
+  },
+  vapPer: {
+    label: "Voting-Age (18+) %",
+    tableLabel: "18+ %",
+    legendLabel: "Voting-Age (18+) Population %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.vapPer,
+  },
+  age18to29Per: {
+    label: "Age 18–29 % (of 18+)",
+    tableLabel: "18–29 %",
+    legendLabel: "Adults Aged 18–29 %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.age18to29Per,
+  },
+  age30to44Per: {
+    label: "Age 30–44 % (of 18+)",
+    tableLabel: "30–44 %",
+    legendLabel: "Adults Aged 30–44 %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.age30to44Per,
+  },
+  age45to64Per: {
+    label: "Age 45–64 % (of 18+)",
+    tableLabel: "45–64 %",
+    legendLabel: "Adults Aged 45–64 %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.age45to64Per,
+  },
+  age65PlusPer: {
+    label: "Age 65+ % (of 18+)",
+    tableLabel: "65+ %",
+    legendLabel: "Adults Aged 65+ %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.age65PlusPer,
+  },
+  collegePer: {
+    label: "College Degree (25+) %",
+    tableLabel: "College %",
+    legendLabel: "Bachelor's Degree+ (25+) %",
+    domain: "demographics",
+    format: "percent",
+    getValue: (row) => row.demographics?.collegePer,
+  },
+  medianIncome: {
+    label: "Median Household Income",
+    tableLabel: "Med. Income",
+    legendLabel: "Median Household Income",
+    domain: "demographics",
+    format: "currency",
+    getValue: (row) => row.demographics?.medianIncome,
   },
   none: {
     label: "None",
@@ -156,7 +223,24 @@ export const METRICS = {
 export type MetricId = keyof typeof METRICS;
 
 // Per-view metric allowlists
-export const SCATTER_X_METRICS = ["voteShare", "previousVoteShare", "voteSwing", "whitePer", "blackPer", "hispanicPer"] as const satisfies readonly MetricId[];
+export const SCATTER_X_METRICS = [
+  "voteShare",
+  "previousVoteShare",
+  "voteSwing",
+  "whitePer",
+  "blackPer",
+  "hispanicPer",
+  "asianPer",
+  "otherPer",
+  "femalePer",
+  "vapPer",
+  "age18to29Per",
+  "age30to44Per",
+  "age45to64Per",
+  "age65PlusPer",
+  "collegePer",
+  "medianIncome",
+] as const satisfies readonly MetricId[];
 
 export const SCATTER_Y_METRICS = [
   "voteShare",
@@ -175,8 +259,19 @@ export const MAP_COLOR_METRICS = [
   "voteSwing",
   "turnoutPercent",
   "voteShiftNormalized",
+  "whitePer",
   "blackPer",
   "hispanicPer",
+  "asianPer",
+  "otherPer",
+  "femalePer",
+  "vapPer",
+  "age18to29Per",
+  "age30to44Per",
+  "age45to64Per",
+  "age65PlusPer",
+  "collegePer",
+  "medianIncome",
   "absenteeTurnoutSameDay",
   "absenteeTurnoutTotal",
   "absenteeVotes",
@@ -193,7 +288,21 @@ export const ELECTION_COMPARISON_TABLE_METRICS = [
   "earlyVoteSwing",
 ] as const satisfies readonly MetricId[];
 
-export const DEMOGRAPHIC_TABLE_METRICS = ["whitePer", "blackPer", "hispanicPer", "asianPer", "unknownPer"] as const satisfies readonly MetricId[];
+export const DEMOGRAPHIC_TABLE_METRICS = [
+  "whitePer",
+  "blackPer",
+  "hispanicPer",
+  "asianPer",
+  "otherPer",
+  "femalePer",
+  "vapPer",
+  "age18to29Per",
+  "age30to44Per",
+  "age45to64Per",
+  "age65PlusPer",
+  "collegePer",
+  "medianIncome",
+] as const satisfies readonly MetricId[];
 
 export type ScatterXMetric = (typeof SCATTER_X_METRICS)[number];
 export type ScatterYMetric = (typeof SCATTER_Y_METRICS)[number];
@@ -258,6 +367,8 @@ export function formatMetricValue(value: number | null | undefined, metricId: st
       return `Tie (${numberFormatPercent.format(value)})`;
     case "ratio":
       return `${numberFormatRatio.format(value)}×`;
+    case "currency":
+      return numberFormatCurrency.format(value);
     case "integer":
       return numberFormat.format(value);
     case "percent":

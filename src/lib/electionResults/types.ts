@@ -38,25 +38,28 @@ export interface AbsenteeBallotsData {
 }
 
 export interface DemographicsData {
-  REG20?: number;
-  WMREG20?: number;
-  WFMREG20?: number;
-  WUKNREG20?: number;
-  BLMREG20?: number;
-  BLFREG20?: number;
-  BLUKNREG20?: number;
-  ASIANMREG2?: number;
-  ASIANFMREG?: number;
-  ASIANUKNRE?: number;
-  HISPMREG20?: number;
-  HISPFMREG2?: number;
-  HSPUKNREG2?: number;
-  OTHERMREG2?: number;
-  OTHERFMREG?: number;
-  OTHERUKNRE?: number;
-  UKNMALEREG?: number;
-  UKNFMREG20?: number;
-  UKNOWNREG2?: number;
+  id?: string;
+  county?: string;
+  CTYNAME?: string;
+  precinct?: string;
+  pop?: number;
+  vap?: number;
+  white?: number;
+  black?: number;
+  hispanic?: number;
+  asian?: number;
+  other?: number;
+  male?: number;
+  female?: number;
+  age18to29?: number;
+  age30to44?: number;
+  age45to64?: number;
+  age65Plus?: number;
+  eduPop25Plus?: number;
+  college?: number;
+  households?: number;
+  medianIncome?: number;
+  source?: string;
 }
 
 // Combined election data row interface - used for processed election data

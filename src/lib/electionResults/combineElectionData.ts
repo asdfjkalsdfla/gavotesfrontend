@@ -162,19 +162,26 @@ export function combineElectionData({
 
   // 6. Process Demographics
   if (demographicsJSON && Array.isArray(demographicsJSON)) {
-    demographicsJSON.forEach((row) => {
-      const id = row.id;
-      if (!id) {
-        return;
+    if (demographicsJSON.length === 1 && combinedElectionData.size === 1 && demographicsJSON[0]?.id === "GA") {
+      const stateRow = combinedElectionData.values().next().value;
+      if (stateRow) {
+        stateRow.demographics = new Demographics(demographicsJSON[0] as DemographicsData);
       }
-      const properties = combinedElectionData.get(id) || {
-        id,
-        CTYNAME: row.county,
-        PRECINCT_N: row.precinct,
-      };
-      properties.demographics = new Demographics(row as DemographicsData);
-      combinedElectionData.set(id, properties);
-    });
+    } else {
+      demographicsJSON.forEach((row) => {
+        const id = row.id;
+        if (!id) {
+          return;
+        }
+        const properties = combinedElectionData.get(id) || {
+          id,
+          CTYNAME: row.county,
+          PRECINCT_N: row.precinct,
+        };
+        properties.demographics = new Demographics(row as DemographicsData);
+        combinedElectionData.set(id, properties);
+      });
+    }
   }
 
   return combinedElectionData;

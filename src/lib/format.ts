@@ -3,6 +3,13 @@ export const numberFormat = new Intl.NumberFormat("en-us", {
   maximumFractionDigits: 0,
 });
 
+export const numberFormatCurrency = new Intl.NumberFormat("en-us", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
 export const numberFormatRatio = new Intl.NumberFormat("en-us", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,

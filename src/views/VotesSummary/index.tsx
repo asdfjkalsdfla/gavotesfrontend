@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useElectionData } from "@/context/ElectionDataProvider";
 import { useActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext";
 import { useSummaryPreferences } from "./PreferenceContext";
-import { numberFormat, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
+import { numberFormat, numberFormatCurrency, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
 import { buildViewPath, getDisplayTypeFromPathname } from "@/lib/routes";
 import { RDIndicator } from "@/components/RDIndicator";
 import type ElectionResult from "@/lib/electionResults/ElectionResult";
@@ -159,20 +159,48 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         {resultSummary.electionResultsComparison && (
           <ElectionResultSummary race={previousElectionRace} raceResult={resultSummary?.electionResultsBase} showVoteMode={showVoteMode} />
         )}
-        {showDemographics && (resultSummary?.demographics?.whitePer ?? 0) > 0 && resultSummary.demographics && (
+        {showDemographics && (resultSummary?.demographics?.total ?? 0) > 0 && resultSummary.demographics && (
           <>
-            <div className="text-lg font-bold pt-6">Demographics of 2020 Registered Voters</div>
+            <div className="text-lg font-bold pt-6">Demographics ({resultSummary.demographics.source ?? "Census ACS 2020–2024"})</div>
             <div className="grid grid-cols-[6fr_4fr] w-full items-center gap-1.5 p-2">
-              <div>White (not hispanic)</div>
+              <div>Population</div>
+              <div className="text-right">{numberFormat.format(resultSummary.demographics.total ?? 0)}</div>
+              <div>Voting-Age (18+)</div>
+              <div className="text-right">
+                {numberFormat.format(resultSummary.demographics.vap ?? 0)} ({numberFormatPercent.format(resultSummary.demographics.vapPer ?? 0)})
+              </div>
+              <div>White (non-Hispanic)</div>
               <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.whitePer ?? 0)}</div>
-              <div>Black</div>
+              <div>Black (non-Hispanic)</div>
               <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.blackPer ?? 0)}</div>
-              <div>Asian</div>
-              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.asianPer ?? 0)}</div>
-              <div>Hispanic</div>
+              <div>Hispanic / Latino</div>
               <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.hispanicPer ?? 0)}</div>
-              <div>Unknown</div>
+              <div>Asian (non-Hispanic)</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.asianPer ?? 0)}</div>
+              <div>Other / Multiracial</div>
               <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.otherPer ?? 0)}</div>
+              <div>Female / Male</div>
+              <div className="text-right">
+                {numberFormatPercent.format(resultSummary.demographics.femalePer ?? 0)} / {numberFormatPercent.format(resultSummary.demographics.malePer ?? 0)}
+              </div>
+              <div>Age 18–29 / 30–44 (of 18+)</div>
+              <div className="text-right">
+                {numberFormatPercent.format(resultSummary.demographics.age18to29Per ?? 0)} /{" "}
+                {numberFormatPercent.format(resultSummary.demographics.age30to44Per ?? 0)}
+              </div>
+              <div>Age 45–64 / 65+ (of 18+)</div>
+              <div className="text-right">
+                {numberFormatPercent.format(resultSummary.demographics.age45to64Per ?? 0)} /{" "}
+                {numberFormatPercent.format(resultSummary.demographics.age65PlusPer ?? 0)}
+              </div>
+              <div>College Degree (25+)</div>
+              <div className="text-right">{numberFormatPercent.format(resultSummary.demographics.collegePer ?? 0)}</div>
+              {resultSummary.demographics.medianIncome !== undefined && (
+                <>
+                  <div>Median Household Income</div>
+                  <div className="text-right">{numberFormatCurrency.format(resultSummary.demographics.medianIncome)}</div>
+                </>
+              )}
             </div>
           </>
         )}

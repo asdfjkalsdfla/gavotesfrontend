@@ -51,7 +51,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemog
     level: "state",
     isCountyLevel: false,
     enabled: true,
-    includeDemographics: false,
+    includeDemographics,
     includeAbsentee,
   });
 

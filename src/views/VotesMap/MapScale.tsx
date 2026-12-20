@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { MAP_BUBBLE_METRICS, getMetric, getMetricLabel } from "@/config/metrics";
-import { numberFormatPercent, numberFormatRatio, numberFormat } from "@/lib/format";
+import { numberFormatPercent, numberFormatRatio, numberFormat, numberFormatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ITurnoutFilter } from "./PreferenceContext";
 import { TurnoutFilterSlider, TurnoutFilterToggleButtons } from "./TurnoutFilterControl";
@@ -23,6 +23,7 @@ const formatScaleValue = (val: number | undefined | null, metricId: string | und
   if (val === undefined || val === null) return "";
   const format = getMetric(metricId)?.format;
   if (format === "ratio") return `${numberFormatRatio.format(val)}×`;
+  if (format === "currency") return numberFormatCurrency.format(val);
   if (format === "integer") return numberFormat.format(val);
   return numberFormatPercent.format(val);
 };
