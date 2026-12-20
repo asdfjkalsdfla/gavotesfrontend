@@ -69,6 +69,7 @@ export const prefetchElectionLevelData = (
     resultsBaseName,
     level,
     includeAbsentee = true,
+    includeDemographics = true,
   }: {
     absenteeCurrentName: string;
     absenteeBaseName: string;
@@ -76,6 +77,7 @@ export const prefetchElectionLevelData = (
     resultsBaseName: string | null;
     level: "state" | "county";
     includeAbsentee?: boolean;
+    includeDemographics?: boolean;
   },
 ) => {
   const files: Array<[string | null, string]> = [
@@ -87,6 +89,9 @@ export const prefetchElectionLevelData = (
       : []),
     [buildApiUrl("electionResults", "electionResultsSummary", resultsCurrentName, level), "Election Results Current"],
     [resultsBaseName ? buildApiUrl("electionResults", "electionResultsSummary", resultsBaseName, level) : null, "Election Result Base"],
+    ...(includeDemographics
+      ? ([[`${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2024.json`, "Demographics"]] as Array<[string | null, string]>)
+      : []),
   ];
 
   for (const [url, description] of files) {

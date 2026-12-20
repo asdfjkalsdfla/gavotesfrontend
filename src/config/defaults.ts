@@ -8,5 +8,5 @@ export const DEFAULT_RESULTS_RACE_PREVIOUS_ID = "2024_general||President";
 
 export const DEFAULT_COLOR_APPROACH: ColorApproach = "voteShare";
 export const DEFAULT_ELEVATION_APPROACH: ElevationApproach = "none";
-export const DEFAULT_SCATTER_X_AXIS: ScatterXMetric = "voteShare";
-export const DEFAULT_SCATTER_Y_AXIS: ScatterYMetric = "absenteeTurnoutSameDay";
+export const DEFAULT_SCATTER_X_AXIS: ScatterXMetric = "collegePer";
+export const DEFAULT_SCATTER_Y_AXIS: ScatterYMetric = "voteShare";

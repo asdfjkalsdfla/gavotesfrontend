@@ -123,6 +123,7 @@ describe("VotesScatterPlot", () => {
           CTYNAME: "Fulton",
           electionResultsCurrent: { perDemocratic: 0.725, perRepublican: 0.275, totalVotes: 500000 },
           absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.2 },
+          demographics: { collegePer: 0.56, whitePer: 0.39 },
         } as unknown as CombinedElectionRow,
       ],
       [
@@ -132,6 +133,7 @@ describe("VotesScatterPlot", () => {
           CTYNAME: "Gwinnett",
           electionResultsCurrent: { perDemocratic: 0.588, perRepublican: 0.412, totalVotes: 380000 },
           absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.9 },
+          demographics: { collegePer: 0.39, whitePer: 0.33 },
         } as unknown as CombinedElectionRow,
       ],
     ]);

@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useElectionSelection } from "@/context/ElectionSelectionContext";
@@ -8,13 +8,46 @@ import { useElectionData } from "@/context/ElectionDataProvider";
 import { useMapPreference } from "./VotesMap/PreferenceContext";
 import { useScatterPreference } from "./VotesScatter/PreferenceContext";
 import { useSummaryPreferences } from "./VotesSummary/PreferenceContext";
-import { MAP_COLOR_METRICS, MAP_ELEVATION_METRICS, SCATTER_X_METRICS, SCATTER_Y_METRICS, getMetricSelectItems } from "@/config/metrics";
+import {
+  MAP_COLOR_METRICS,
+  MAP_ELEVATION_METRICS,
+  SCATTER_X_METRICS,
+  SCATTER_Y_METRICS,
+  getMetric,
+  getMetricSelectItems,
+  type MetricDomain,
+  type MetricId,
+} from "@/config/metrics";
 import type { DisplayType } from "@/lib/routes";
 
 const SCATTER_X_AXIS_OPTIONS = getMetricSelectItems(SCATTER_X_METRICS, "scatter");
 const SCATTER_Y_AXIS_OPTIONS = getMetricSelectItems(SCATTER_Y_METRICS, "scatter");
 const COLOR_APPROACH_OPTIONS = getMetricSelectItems(MAP_COLOR_METRICS, "map");
 const ELEVATION_APPROACH_OPTIONS = getMetricSelectItems(MAP_ELEVATION_METRICS, "map");
+
+const DOMAIN_GROUP_LABELS: Record<Exclude<MetricDomain, "none">, string> = {
+  electionResults: "Election Results",
+  demographics: "Demographics (ACS 2020–2024)",
+  absentee: "Absentee / Early Voting",
+};
+
+function groupMetricsByDomain(
+  metricIds: readonly MetricId[],
+  labels: Record<string, string>,
+  domainOrder: readonly Exclude<MetricDomain, "none">[],
+): Array<{ domain: Exclude<MetricDomain, "none">; heading: string; items: Array<[string, string]> }> {
+  return domainOrder
+    .map((domain) => ({
+      domain,
+      heading: DOMAIN_GROUP_LABELS[domain],
+      items: metricIds.filter((id) => getMetric(id)?.domain === domain).map((id): [string, string] => [id, labels[id] ?? id]),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+const SCATTER_Y_GROUPS = groupMetricsByDomain(SCATTER_Y_METRICS, SCATTER_Y_AXIS_OPTIONS, ["electionResults", "absentee"]);
+const SCATTER_X_GROUPS = groupMetricsByDomain(SCATTER_X_METRICS, SCATTER_X_AXIS_OPTIONS, ["demographics", "electionResults"]);
+const MAP_COLOR_GROUPS = groupMetricsByDomain(MAP_COLOR_METRICS, COLOR_APPROACH_OPTIONS, ["electionResults", "demographics", "absentee"]);
 
 interface VoteMapOptionsProps {
   updateShowOptions: (show: boolean) => void;
@@ -88,28 +121,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
             {displayType === "scatter" && (
               <>
                 <div className="flex flex-col space-y-1.5">
-                  <label htmlFor="xaxis">X Axis</label>
-                  <Select
-                    onValueChange={(value) => {
-                      if (value) updateScatterXAxis(value);
-                    }}
-                    value={scatterXAxis}
-                    items={SCATTER_X_AXIS_OPTIONS}
-                  >
-                    <SelectTrigger id="xaxis" className="w-full">
-                      <SelectValue placeholder="Select" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(SCATTER_X_AXIS_OPTIONS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col space-y-1.5">
-                  <label htmlFor="yaxis">Y Axis</label>
+                  <label htmlFor="yaxis">Y Axis (Outcome)</label>
                   <Select
                     onValueChange={(value) => {
                       if (value) updateScatterYAxis(value);
@@ -121,10 +133,43 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(SCATTER_Y_AXIS_OPTIONS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
+                      {SCATTER_Y_GROUPS.map((group, idx) => (
+                        <SelectGroup key={group.domain}>
+                          {idx > 0 && <SelectSeparator />}
+                          <SelectLabel>{group.heading}</SelectLabel>
+                          {group.items.map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col space-y-1.5">
+                  <label htmlFor="xaxis">X Axis (Explanatory)</label>
+                  <Select
+                    onValueChange={(value) => {
+                      if (value) updateScatterXAxis(value);
+                    }}
+                    value={scatterXAxis}
+                    items={SCATTER_X_AXIS_OPTIONS}
+                  >
+                    <SelectTrigger id="xaxis" className="w-full">
+                      <SelectValue placeholder="Select" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SCATTER_X_GROUPS.map((group, idx) => (
+                        <SelectGroup key={group.domain}>
+                          {idx > 0 && <SelectSeparator />}
+                          <SelectLabel>{group.heading}</SelectLabel>
+                          {group.items.map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>
@@ -146,10 +191,16 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
                       <SelectValue placeholder="Color Based On" />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(COLOR_APPROACH_OPTIONS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
+                      {MAP_COLOR_GROUPS.map((group, idx) => (
+                        <SelectGroup key={group.domain}>
+                          {idx > 0 && <SelectSeparator />}
+                          <SelectLabel>{group.heading}</SelectLabel>
+                          {group.items.map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>

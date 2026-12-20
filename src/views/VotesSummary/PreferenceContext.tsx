@@ -20,7 +20,7 @@ interface IProps {
 export function SummaryPreferenceContextProvider({ children }: IProps): React.ReactNode {
   const [showVoteMode, updateShowVoteMode] = useState(false);
   const [showAbsentee, updateShowAbsentee] = useState(false);
-  const [showDemographics, updateShowDemographics] = useState(false);
+  const [showDemographics, updateShowDemographics] = useState(true);
   const [showCumulativeVotes, updateShowCumulativeVotes] = useState(false);
 
   const contextValue = useMemo(() => {

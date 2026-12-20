@@ -41,7 +41,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
   const summaryPrefs = useSummaryPreferences();
   const showVoteMode = summaryPrefs?.showVoteMode ?? false;
   const showAbsentee = summaryPrefs?.showAbsentee ?? false;
-  const showDemographics = summaryPrefs?.showDemographics ?? false;
+  const showDemographics = summaryPrefs?.showDemographics ?? true;
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
 

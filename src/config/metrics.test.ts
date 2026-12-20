@@ -5,6 +5,7 @@ import {
   MAP_BUBBLE_METRICS,
   MAP_COLOR_METRICS,
   SCATTER_X_METRICS,
+  SCATTER_Y_METRICS,
   formatMetricValue,
   getMetricLabel,
   getMetricSelectItems,
@@ -48,6 +49,14 @@ describe("metrics catalog", () => {
     const scatterXItems = getMetricSelectItems(SCATTER_X_METRICS, "scatter");
     expect(scatterXItems.voteShare).toBe("Vote Share (Rep / Dem)");
     expect(scatterXItems.whitePer).toBe("White %");
+
+    // Demographics are explanatory (X axis only) and excluded from scatter outcomes (Y axis)
+    const scatterXSet = new Set<string>(SCATTER_X_METRICS);
+    const scatterYSet = new Set<string>(SCATTER_Y_METRICS);
+    for (const metricId of DEMOGRAPHIC_METRICS) {
+      expect(scatterXSet.has(metricId)).toBe(true);
+      expect(scatterYSet.has(metricId)).toBe(false);
+    }
   });
 
   it("extracts canonical values and formats them consistently per metric format", () => {

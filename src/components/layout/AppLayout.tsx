@@ -30,7 +30,7 @@ function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, childre
     displayType === "table" ||
     Boolean(summaryPrefs?.showDemographics) ||
     (mapPrefs ? DEMOGRAPHIC_METRICS.has(mapPrefs.colorApproach) : false) ||
-    (scatterPrefs ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) || DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterYAxis) : false);
+    (scatterPrefs ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) : false);
 
   const includeAbsentee =
     displayType === "table" ||
