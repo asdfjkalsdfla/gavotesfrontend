@@ -182,6 +182,7 @@ const electionResultColumnsBuilder = (
     buildNumericColumn(`${raceColumn}##other`, "Other Candidates", (row) => row[raceColumn]?.other, "integer"),
     buildNumericColumn(`${raceColumn}##perOther`, "Other %", (row) => row[raceColumn]?.perOther, "percent"),
     buildNumericColumn(`${raceColumn}##totalVotes`, "Total", (row) => row[raceColumn]?.totalVotes, "integer"),
+    buildNumericColumn(`${raceColumn}##estVapTurnout`, "Est. VAP Turnout", (row) => row[raceColumn]?.estVapTurnout, "percent"),
     buildNumericColumn(`${raceColumn}##marginDemocratic`, "Margin", (row) => row[raceColumn]?.marginDemocratic, "partyMargin"),
     buildNumericColumn(`${raceColumn}##marginPerPerDemocratic`, "Margin %", (row) => row[raceColumn]?.marginPerPerDemocratic, "partyPercent"),
     buildNumericColumn(

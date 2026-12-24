@@ -1,10 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  shouldUseScatterPlot,
-  createScatterPlotLayer,
-  createStandardGeoLayer,
-  createMapLayers,
-} from "./layerUtils";
+import { shouldUseScatterPlot, createScatterPlotLayer, createStandardGeoLayer, createMapLayers } from "./layerUtils";
 
 describe("layerUtils - shouldUseScatterPlot", () => {
   it("identifies scatter plot approaches correctly", () => {

@@ -18,6 +18,8 @@ export interface MetricDefinition {
   tableLabel?: string;
   /** Which dataset must be fetched for this metric. */
   domain: MetricDomain;
+  /** Whether computing this metric also requires demographics data (even if domain is electionResults). */
+  requiresDemographics?: boolean;
   /** How numeric values of this metric are formatted in cells, tooltips, and legends. */
   format: MetricFormat;
   /** Sign convention for party-signed metrics: "D" means >0 is Democratic (default), "R" means >0 is Republican. */
@@ -81,6 +83,15 @@ export const METRICS = {
     domain: "electionResults",
     format: "percent",
     getValue: (row) => row.electionResultsComparison?.totalVotesPercent,
+  },
+  vapTurnout: {
+    label: "Est. VAP Turnout %",
+    legendLabel: "Estimated Voting-Age (18+) Turnout %",
+    tableLabel: "Est. VAP Turnout",
+    domain: "electionResults",
+    requiresDemographics: true,
+    format: "percent",
+    getValue: (row) => row.electionResultsCurrent?.estVapTurnout,
   },
   turnoutRepublicanPercent: {
     label: "Change in R Turnout",
@@ -247,6 +258,7 @@ export const SCATTER_Y_METRICS = [
   "previousVoteShare",
   "voteSwing",
   "turnoutPercent",
+  "vapTurnout",
   "turnoutRepublicanPercent",
   "turnoutDemocraticPercent",
   "absenteeTurnoutSameDay",
@@ -258,6 +270,7 @@ export const MAP_COLOR_METRICS = [
   "voteMargin",
   "voteSwing",
   "turnoutPercent",
+  "vapTurnout",
   "voteShiftNormalized",
   "whitePer",
   "blackPer",
@@ -313,6 +326,10 @@ export type ElevationApproach = (typeof MAP_ELEVATION_METRICS)[number];
 const metricEntries = Object.entries(METRICS) as Array<[MetricId, MetricDefinition]>;
 
 export const DEMOGRAPHIC_METRICS: ReadonlySet<string> = new Set(metricEntries.filter(([, def]) => def.domain === "demographics").map(([id]) => id));
+
+export const DEMOGRAPHICS_DEPENDENT_METRICS: ReadonlySet<string> = new Set(
+  metricEntries.filter(([, def]) => def.domain === "demographics" || ("requiresDemographics" in def && def.requiresDemographics)).map(([id]) => id),
+);
 
 export const ABSENTEE_METRICS: ReadonlySet<string> = new Set(metricEntries.filter(([, def]) => def.domain === "absentee").map(([id]) => id));
 

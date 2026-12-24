@@ -15,6 +15,7 @@ import type { ElectionRace } from "@/lib/electionResults/types";
 
 const VotesByDateChart = lazy(() => import("./VotesByDateChart"));
 const VoteModeTable = lazy(() => import("./VoteModeTable"));
+const HistoricalTrendChart = lazy(() => import("./HistoricalTrendChart"));
 
 interface VoteSummaryProps {
   countyFilter: string | null;
@@ -42,6 +43,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
   const showVoteMode = summaryPrefs?.showVoteMode ?? false;
   const showAbsentee = summaryPrefs?.showAbsentee ?? false;
   const showDemographics = summaryPrefs?.showDemographics ?? true;
+  const showHistoricalTrend = summaryPrefs?.showHistoricalTrend ?? true;
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
 
@@ -64,6 +66,9 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
 
   const absenteeElectionBaseLabel = baseAbsenteeElection?.label ?? "";
   const absenteeElectionCurrentLabel = currentAbsenteeElection?.label ?? "";
+
+  const historyLevel = resultSummary.PRECINCT_N ? "precinct" : resultSummary.CTYNAME ? "county" : "state";
+  const historyLocationId = historyLevel === "state" ? null : resultSummary.id || resultSummary.CTYNAME || null;
 
   return (
     <Card id="regionSummaryName" className="scroll-mt-[60px] md:scroll-mt-0">
@@ -159,6 +164,12 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         {resultSummary.electionResultsComparison && (
           <ElectionResultSummary race={previousElectionRace} raceResult={resultSummary?.electionResultsBase} showVoteMode={showVoteMode} />
         )}
+        {showHistoricalTrend && (
+          <Suspense fallback={<div className="pt-4 text-xs text-muted-foreground">Loading historical trend...</div>}>
+            <div className="text-lg font-bold pt-6">Historical Trend (2016–2026)</div>
+            <HistoricalTrendChart level={historyLevel} locationId={historyLocationId} />
+          </Suspense>
+        )}
         {showDemographics && (resultSummary?.demographics?.total ?? 0) > 0 && resultSummary.demographics && (
           <>
             <div className="text-lg font-bold pt-6">Demographics ({resultSummary.demographics.source ?? "Census ACS 2020–2024"})</div>
@@ -234,6 +245,7 @@ interface ElectionResultSummaryProps {
 }
 
 function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode }: ElectionResultSummaryProps) {
+  const estVapTurnout = raceResult?.estVapTurnout;
   return (
     <div>
       <div className="text-lg font-bold pt-6">
@@ -253,6 +265,12 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
           <RDIndicator value={raceResult?.marginDemocratic} /> {numberFormat.format(Math.abs(raceResult?.marginRepublican ?? 0))} (
           {numberFormatPercent.format(Math.abs(raceResult?.marginPerRepublican ?? 0))})
         </div>
+        {estVapTurnout !== undefined && (
+          <>
+            <div>Est. VAP Turnout</div>
+            <div className="text-right">{numberFormatPercent.format(estVapTurnout)}</div>
+          </>
+        )}
         {raceComparison && (
           <>
             <div>Swing (Shift in R/D %)</div>

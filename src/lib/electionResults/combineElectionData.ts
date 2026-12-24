@@ -161,11 +161,23 @@ export function combineElectionData({
   });
 
   // 6. Process Demographics
+  const attachDemographics = (row: CombinedElectionRow, demographics: Demographics) => {
+    row.demographics = demographics;
+    if (demographics.vap && demographics.vap > 0) {
+      for (const result of row.electionResultsAllCurrent ?? []) {
+        result.vap = demographics.vap;
+      }
+      for (const result of row.electionResultsAllBase ?? []) {
+        result.vap = demographics.vap;
+      }
+    }
+  };
+
   if (demographicsJSON && Array.isArray(demographicsJSON)) {
     if (demographicsJSON.length === 1 && combinedElectionData.size === 1 && demographicsJSON[0]?.id === "GA") {
       const stateRow = combinedElectionData.values().next().value;
       if (stateRow) {
-        stateRow.demographics = new Demographics(demographicsJSON[0] as DemographicsData);
+        attachDemographics(stateRow, new Demographics(demographicsJSON[0] as DemographicsData));
       }
     } else {
       demographicsJSON.forEach((row) => {
@@ -178,7 +190,7 @@ export function combineElectionData({
           CTYNAME: row.county,
           PRECINCT_N: row.precinct,
         };
-        properties.demographics = new Demographics(row as DemographicsData);
+        attachDemographics(properties, new Demographics(row as DemographicsData));
         combinedElectionData.set(id, properties);
       });
     }

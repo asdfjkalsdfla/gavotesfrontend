@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearch, useParams, Link } from "@tanstack/react-router";
-import { Map as MapIcon, MapPin, Menu, ScatterChart, SlidersHorizontal, Table2, X } from "lucide-react";
+import { Map as MapIcon, MapPin, Menu, ScatterChart, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { buildViewPath, decodeCountyParam, type DisplayType } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ interface NavigationProps {
   showOptions: boolean;
   updateShowOptions: (show: boolean) => void;
   onClearCountyFilter?: () => void;
+  onOpenSearch?: () => void;
 }
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -21,7 +22,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "table", label: "Table", icon: Table2 },
 ];
 
-export default function Navigation({ displayType, showOptions, updateShowOptions, onClearCountyFilter }: NavigationProps) {
+export default function Navigation({ displayType, showOptions, updateShowOptions, onClearCountyFilter, onOpenSearch }: NavigationProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const search = useSearch({ strict: false });
   const params = useParams({ strict: false });
@@ -106,8 +107,26 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
           </div>
         </div>
 
-        {/* Right: Settings toggle + Mobile menu trigger */}
+        {/* Right: Search trigger + Settings toggle + Mobile menu trigger */}
         <div className="flex items-center justify-end gap-1.5">
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenSearch();
+              }}
+              aria-label="Search counties and precincts"
+              title="Search counties and precincts (⌘K)"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-[13px] font-medium text-slate-600 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:px-3"
+            >
+              <Search className="size-3.5 shrink-0 text-slate-400" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="ml-1 hidden rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-sans text-[10px] font-medium text-slate-400 lg:inline-block">
+                ⌘K
+              </kbd>
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={showOptions}

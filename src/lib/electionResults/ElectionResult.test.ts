@@ -188,4 +188,21 @@ describe.concurrent("Election Result Test Early Only", () => {
     });
     expect(withDate.lastUpdated).toBe("2026-10-10T22:12:16Z");
   });
+
+  it("computes estVapTurnout when vap and totalVotes are positive", async () => {
+    const withVap = new ElectionResult({
+      race: "US Senate",
+      republican: 600,
+      democratic: 400,
+      vap: 2000,
+    });
+    expect(withVap.estVapTurnout).toBeCloseTo(0.5, 5);
+
+    const withoutVap = new ElectionResult({
+      race: "US Senate",
+      republican: 600,
+      democratic: 400,
+    });
+    expect(withoutVap.estVapTurnout).toBeUndefined();
+  });
 });

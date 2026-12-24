@@ -5,12 +5,12 @@ import { findNearestPoint } from "@tanstack/charts/scene";
 import type { ChartScene } from "@tanstack/charts/types/core";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { Chart } from "@tanstack/react-charts";
-import { SimpleLinearRegression } from "ml-regression-simple-linear";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import { DEFAULT_SCATTER_X_AXIS, DEFAULT_SCATTER_Y_AXIS } from "@/config/defaults";
 import { useScatterPreference } from "./PreferenceContext";
-import { quantile } from "@/lib/math";
-import { formatMetricValue, getMetricLabel, getMetricValue } from "@/config/metrics";
+import { quantile, weightedLinearRegression, type WeightedRegressionResult } from "@/lib/math";
+import { formatMetricValue, getMetric, getMetricLabel, getMetricValue } from "@/config/metrics";
+import { numberFormat } from "@/lib/format";
 import "./VotesScatter.css";
 
 const MIN_ZOOM = 0.01;
@@ -18,6 +18,32 @@ const DEFAULT_DOMAIN_X: [number, number] | null = null;
 const HOVER_HIT_DISTANCE = 12;
 const MIN_DRAG_PX = 5;
 const FALLBACK_CHART_HEIGHT = 480;
+
+const PERCENT_FORMATS = new Set(["percent", "partyShare", "partyPercent"]);
+
+function formatSignedDecimal(value: number, decimals = 2): string {
+  const abs = Math.abs(value).toFixed(decimals);
+  if (Math.abs(value) < Math.pow(10, -(decimals + 1))) return (0).toFixed(decimals);
+  return `${value > 0 ? "+" : "−"}${abs}`;
+}
+
+function formatRegressionSlope(slope: number, xMetricId: string, yMetricId: string): string {
+  const xFormat = getMetric(xMetricId)?.format;
+  const yFormat = getMetric(yMetricId)?.format;
+
+  if (xFormat === "currency") {
+    const per10k = slope * 10000;
+    if (yFormat && PERCENT_FORMATS.has(yFormat)) {
+      return `${formatSignedDecimal(per10k * 100, 1)} pp / $10k`;
+    }
+    if (yFormat === "ratio") {
+      return `${formatSignedDecimal(per10k, 2)}× / $10k`;
+    }
+    return `${formatSignedDecimal(per10k, 2)} / $10k`;
+  }
+
+  return formatSignedDecimal(slope, 2);
+}
 
 interface ScatterPoint {
   id: string;
@@ -72,20 +98,24 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
       return {
         pointsOnChart: [] as ScatterPoint[],
         regressionLineData: [] as Array<{ x: number; y: number }>,
-        regIntercept: 0,
-        regSlope: 0,
+        regression: null as WeightedRegressionResult | null,
         defaultDomainY: [0, 1] as [number, number],
       };
     }
 
-    const regression = new SimpleLinearRegression(
-      pointsOnChart.map((point) => point.x),
-      pointsOnChart.map((point) => point.y),
+    const regression = weightedLinearRegression(
+      pointsOnChart.map((point) => ({
+        x: point.x,
+        y: point.y,
+        weight: point.z,
+      })),
     );
-    const regressionLineData = [
-      { x: maxX, y: regression.predict(maxX) },
-      { x: minX, y: regression.predict(minX) },
-    ];
+    const regressionLineData = regression
+      ? [
+          { x: maxX, y: regression.predict(maxX) },
+          { x: minX, y: regression.predict(minX) },
+        ]
+      : [];
     const [yMin, yMax] = quantile(
       pointsOnChart.map((point) => point.y),
       isCountyLevel ? [0, 1] : [0.01, 0.99],
@@ -95,8 +125,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
     return {
       pointsOnChart,
       regressionLineData,
-      regIntercept: regression.intercept,
-      regSlope: regression.slope,
+      regression,
       defaultDomainY,
     };
   }, [locationResults, isCountyLevel, scatterXAxis, scatterYAxis]);
@@ -342,6 +371,26 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
           onSelect={handleSelect as never}
         />
         {dragBoxStyle && <div className="pointer-events-none absolute border border-red-500 bg-red-500/10" style={dragBoxStyle} />}
+        {data.regression && (
+          <div
+            data-testid="regressionStats"
+            className="pointer-events-none absolute top-2.5 left-14 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200/90 bg-white/90 px-3 py-1.5 text-xs text-slate-700 shadow-xs backdrop-blur-sm"
+          >
+            <span className="font-semibold text-indigo-700">Vote-Weighted Fit</span>
+            <span>
+              R² = <strong className="font-semibold text-slate-900">{data.regression.rSquared.toFixed(2)}</strong>
+            </span>
+            <span>
+              r = <strong className="font-semibold text-slate-900">{formatSignedDecimal(data.regression.r, 2)}</strong>
+            </span>
+            <span>
+              Slope = <strong className="font-semibold text-slate-900">{formatRegressionSlope(data.regression.slope, scatterXAxis, scatterYAxis)}</strong>
+            </span>
+            <span className="text-slate-500">
+              n = {numberFormat.format(data.regression.n)} {isCountyLevel ? "counties" : "precincts"}
+            </span>
+          </div>
+        )}
         {isZoomed && (
           <button type="button" className="scatterResetZoomButton" onClick={resetZoom}>
             Reset zoom

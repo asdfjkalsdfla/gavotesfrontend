@@ -81,6 +81,8 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
     updateShowAbsentee,
     showCumulativeVotes,
     updateShowCumulativeVotes,
+    showHistoricalTrend,
+    updateShowHistoricalTrend,
   } = summaryPrefs;
 
   const electionRaceOptions = elections
@@ -361,6 +363,21 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
             <div className="grid gap-1.5 leading-none">
               <label htmlFor="showDemographics" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                 Demographics
+              </label>
+            </div>
+          </div>
+
+          <div className="items-top flex space-x-2">
+            <Checkbox
+              id="showHistoricalTrend"
+              onCheckedChange={(checked) => {
+                updateShowHistoricalTrend(Boolean(checked));
+              }}
+              checked={showHistoricalTrend}
+            />
+            <div className="grid gap-1.5 leading-none">
+              <label htmlFor="showHistoricalTrend" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                Historical Trend (2016–2026)
               </label>
             </div>
           </div>

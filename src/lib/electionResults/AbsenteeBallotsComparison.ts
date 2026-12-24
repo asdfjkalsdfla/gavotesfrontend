@@ -9,11 +9,7 @@ export default class AbsenteeBallotsComparison {
   #turnoutAbsenteeBallotsSameDay?: number;
   #turnoutAbsenteeBallots?: number;
 
-  constructor(
-    baseElectionBallots: AbsenteeBallots,
-    previousElectionBallots: AbsenteeBallots,
-    targetDaysOut?: number,
-  ) {
+  constructor(baseElectionBallots: AbsenteeBallots, previousElectionBallots: AbsenteeBallots, targetDaysOut?: number) {
     this.baseElection = baseElectionBallots;
     this.previousElection = previousElectionBallots;
     this.targetDaysOut = targetDaysOut;
@@ -37,10 +33,7 @@ export default class AbsenteeBallotsComparison {
       this.baseElection?.totalAbsenteeVotes ??
       0;
 
-    const value =
-      prevVotesSameDay > 25
-        ? currentVotes / prevVotesSameDay
-        : undefined;
+    const value = prevVotesSameDay > 25 ? currentVotes / prevVotesSameDay : undefined;
 
     this.#turnoutAbsenteeBallotsSameDay = value;
     return value;

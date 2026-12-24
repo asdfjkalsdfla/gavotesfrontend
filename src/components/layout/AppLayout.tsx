@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, lazy, Suspense, type ReactNode } from "
 import { useParams, useSearch, useLocation, useNavigate } from "@tanstack/react-router";
 import Navigation from "./Navigation";
 import WelcomeText from "./WelcomeText";
+import LocationSearchDialog from "./LocationSearchDialog";
 import VotesSummary from "@/views/VotesSummary";
 import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
 import { ElectionDataProvider } from "@/context/ElectionDataProvider";
@@ -9,7 +10,7 @@ import { VoterSelectionProvider } from "@/context/VoterSelectionContext";
 import { ScatterPlotPreferenceContextProvider, useScatterPreference } from "@/views/VotesScatter/PreferenceContext";
 import { MapsPreferenceContextProvider, useMapPreference } from "@/views/VotesMap/PreferenceContext";
 import { SummaryPreferenceContextProvider, useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext";
-import { ABSENTEE_METRICS, DEMOGRAPHIC_METRICS } from "@/config/metrics";
+import { ABSENTEE_METRICS, DEMOGRAPHICS_DEPENDENT_METRICS } from "@/config/metrics";
 import { buildViewPath, decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
 
 const VoteMapOptions = lazy(() => import("@/views/VoteMapOptions"));
@@ -29,8 +30,8 @@ function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, childre
   const includeDemographics =
     displayType === "table" ||
     Boolean(summaryPrefs?.showDemographics) ||
-    (mapPrefs ? DEMOGRAPHIC_METRICS.has(mapPrefs.colorApproach) : false) ||
-    (scatterPrefs ? DEMOGRAPHIC_METRICS.has(scatterPrefs.scatterXAxis) : false);
+    (mapPrefs ? DEMOGRAPHICS_DEPENDENT_METRICS.has(mapPrefs.colorApproach) : false) ||
+    (scatterPrefs ? DEMOGRAPHICS_DEPENDENT_METRICS.has(scatterPrefs.scatterXAxis) || DEMOGRAPHICS_DEPENDENT_METRICS.has(scatterPrefs.scatterYAxis) : false);
 
   const includeAbsentee =
     displayType === "table" ||
@@ -83,6 +84,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   const [showOptions, updateShowOptions] = useState(false);
   const [showWelcome, updateShowWelcome] = useState(showWelcomeOnLoad);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const selectionContextValue = useMemo(
     () => ({
@@ -109,6 +111,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     showOptions={showOptions}
                     updateShowOptions={updateShowOptions}
                     onClearCountyFilter={handleClearCountyFilter}
+                    onOpenSearch={() => setSearchOpen(true)}
+                  />
+                  <LocationSearchDialog
+                    open={searchOpen}
+                    onOpenChange={setSearchOpen}
+                    displayType={displayType}
+                    countyFilter={countyFilter}
+                    onClearCountyFilter={handleClearCountyFilter}
                   />
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
                     <div className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
@@ -116,7 +126,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     </div>
                     {(displayType !== "table" || showOptions) && (
                       <div className="p-4 md:col-span-1 md:overflow-y-auto">
-                        {showWelcome && <WelcomeText updateShowWelcome={updateShowWelcome} />}
+                        {showWelcome && <WelcomeText updateShowWelcome={updateShowWelcome} countyFilter={countyFilter} />}
                         {(showOptions || showWelcome) && (
                           <Suspense fallback={null}>
                             <VoteMapOptions updateShowOptions={updateShowOptions} displayType={displayType} />

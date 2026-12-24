@@ -49,6 +49,7 @@ describe("VotesScatterPlot", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId("scatterPlot")).toBeDefined();
+    expect(screen.queryByTestId("regressionStats")).toBeNull();
   });
 
   it("handles transitions between county and precinct levels without infinite re-renders", () => {
@@ -152,6 +153,11 @@ describe("VotesScatterPlot", () => {
     );
 
     expect(screen.getByTestId("scatterPlot")).toBeDefined();
+    const statsBadge = screen.getByTestId("regressionStats");
+    expect(statsBadge.textContent).toContain("Vote-Weighted Fit");
+    expect(statsBadge.textContent).toContain("R² = 1.00");
+    expect(statsBadge.textContent).toContain("r = +1.00");
+    expect(statsBadge.textContent).toContain("n = 2 counties");
   });
 
   it("handles double-click zoom reset interaction", () => {

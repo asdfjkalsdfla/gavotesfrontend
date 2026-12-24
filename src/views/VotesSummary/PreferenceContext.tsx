@@ -9,6 +9,8 @@ interface ISummaryPreferenceContext {
   updateShowDemographics: React.Dispatch<React.SetStateAction<boolean>>;
   showCumulativeVotes: boolean;
   updateShowCumulativeVotes: React.Dispatch<React.SetStateAction<boolean>>;
+  showHistoricalTrend: boolean;
+  updateShowHistoricalTrend: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export const SummaryPreferenceContext = createContext<ISummaryPreferenceContext | null>(null);
@@ -22,6 +24,7 @@ export function SummaryPreferenceContextProvider({ children }: IProps): React.Re
   const [showAbsentee, updateShowAbsentee] = useState(false);
   const [showDemographics, updateShowDemographics] = useState(true);
   const [showCumulativeVotes, updateShowCumulativeVotes] = useState(false);
+  const [showHistoricalTrend, updateShowHistoricalTrend] = useState(true);
 
   const contextValue = useMemo(() => {
     const value: ISummaryPreferenceContext = {
@@ -33,9 +36,11 @@ export function SummaryPreferenceContextProvider({ children }: IProps): React.Re
       updateShowDemographics,
       showCumulativeVotes,
       updateShowCumulativeVotes,
+      showHistoricalTrend,
+      updateShowHistoricalTrend,
     };
     return value;
-  }, [showVoteMode, showAbsentee, showDemographics, showCumulativeVotes]);
+  }, [showVoteMode, showAbsentee, showDemographics, showCumulativeVotes, showHistoricalTrend]);
 
   return <SummaryPreferenceContext.Provider value={contextValue}>{children}</SummaryPreferenceContext.Provider>;
 }

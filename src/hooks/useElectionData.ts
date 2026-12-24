@@ -125,9 +125,7 @@ export const useElectionData = ({
   const electionResultBaseFileLocation = resultsElectionRacePrevious
     ? buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRacePrevious?.election?.name || "", level)
     : null;
-  const demographicsFileLocation = !includeDemographics
-    ? null
-    : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2024.json`;
+  const demographicsFileLocation = !includeDemographics ? null : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2024.json`;
 
   // Fetch all data files independently
   const absenteeCurrentQuery = useDataFile<RawDataRow[]>(absenteeCurrentFileLocation, "Absentee Current", enabled);

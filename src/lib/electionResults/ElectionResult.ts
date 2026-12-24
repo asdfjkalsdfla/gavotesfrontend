@@ -9,6 +9,7 @@ export default class ElectionResult {
   mode?: string;
   resultsByMode?: ElectionResult[];
   lastUpdated?: string;
+  vap?: number;
 
   // These are used to store pre-computed values of the property; basically, a minor efficiency item
   #totalVotes?: number;
@@ -106,6 +107,12 @@ export default class ElectionResult {
         : undefined;
     this.#marginPerPerDemocratic = value;
     return value;
+  }
+
+  // % of voting-age population (18+) that cast a vote in the contest
+  get estVapTurnout(): number | undefined {
+    if (this.totalVotes <= 0 || !this.vap || this.vap <= 0) return undefined;
+    return this.totalVotes / this.vap;
   }
 
   // % of votes in the republican favor for early voting

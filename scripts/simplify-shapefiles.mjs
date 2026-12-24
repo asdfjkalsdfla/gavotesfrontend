@@ -37,10 +37,7 @@ function countVertices(coords) {
 function simplifyRing(ring, tolerance) {
   if (ring.length <= 4) return ring;
   try {
-    const simplified = simplifyGeoJSON(
-      { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } },
-      tolerance,
-    );
+    const simplified = simplifyGeoJSON({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } }, tolerance);
     const out = simplified?.geometry?.coordinates?.[0];
     if (Array.isArray(out) && out.length >= 4) return out;
   } catch {
@@ -126,13 +123,7 @@ function simplifyFile(filename) {
 
 const files = fs
   .readdirSync(SHAPE_DIR)
-  .filter(
-    (f) =>
-      f.endsWith(".json") &&
-      (f === "GA_counties_simple.json" ||
-        f === "GA_precincts_simple_2024.json" ||
-        f.startsWith("GA_precincts_2024_")),
-  )
+  .filter((f) => f.endsWith(".json") && (f === "GA_counties_simple.json" || f === "GA_precincts_simple_2024.json" || f.startsWith("GA_precincts_2024_")))
   .sort();
 
 console.log(`Simplifying ${files.length} GeoJSON shapefiles in ${SHAPE_DIR}...`);
@@ -145,11 +136,7 @@ for (const file of files) {
   const stats = simplifyFile(file);
   totalOrigRaw += stats.origRaw;
   totalNewRaw += stats.newRaw;
-  if (
-    file === "GA_counties_simple.json" ||
-    file === "GA_precincts_simple_2024.json" ||
-    file === "GA_precincts_2024_FULTON_simple.json"
-  ) {
+  if (file === "GA_counties_simple.json" || file === "GA_precincts_simple_2024.json" || file === "GA_precincts_2024_FULTON_simple.json") {
     keyResults.push(stats);
   }
 }

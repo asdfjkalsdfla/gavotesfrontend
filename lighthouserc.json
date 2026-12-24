@@ -3,11 +3,7 @@
     "collect": {
       "staticDistDir": "./build",
       "isSinglePageApplication": true,
-      "url": [
-        "http://localhost/",
-        "http://localhost/scatter",
-        "http://localhost/table"
-      ],
+      "url": ["http://localhost/", "http://localhost/scatter", "http://localhost/table"],
       "numberOfRuns": 3,
       "settings": {
         "chromeFlags": "--no-sandbox --headless=new"

@@ -1,9 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  createMapTooltip,
-  shouldShowTooltip,
-  formatTooltipValue,
-} from "./tooltipUtils";
+import { createMapTooltip, shouldShowTooltip, formatTooltipValue } from "./tooltipUtils";
 
 describe("tooltipUtils - createMapTooltip", () => {
   const updateActiveHover = vi.fn();

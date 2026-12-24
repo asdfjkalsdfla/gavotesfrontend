@@ -23,6 +23,7 @@ export interface ElectionResultData {
   mode?: string;
   resultsByMode?: ElectionResultData[];
   lastUpdated?: string;
+  vap?: number;
 }
 
 export interface VotesByDay {

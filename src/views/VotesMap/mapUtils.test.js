@@ -13,11 +13,7 @@ import {
 describe("mapUtils - createColorFunction", () => {
   describe("Vote Share (voteShare)", () => {
     const mockLocationResults = new Map();
-    const { colorFunction, scaleToColorFunction, scaleMin, scaleMax } = createColorFunction(
-      "voteShare",
-      true,
-      mockLocationResults,
-    );
+    const { colorFunction, scaleToColorFunction, scaleMin, scaleMax } = createColorFunction("voteShare", true, mockLocationResults);
 
     it("initializes scale bounds to 0 and 1 with valid color function", () => {
       expect(scaleMin).toBe(0);
@@ -115,11 +111,7 @@ describe("mapUtils - createColorFunction", () => {
         ["1", { electionResultsComparison: { perShiftDemocratic: -0.15 } }],
         ["2", { electionResultsComparison: { perShiftDemocratic: 0.1 } }],
       ]);
-      const { colorFunction, scaleMin, scaleMax } = createColorFunction(
-        "voteSwing",
-        true,
-        mockLocationResults,
-      );
+      const { colorFunction, scaleMin, scaleMax } = createColorFunction("voteSwing", true, mockLocationResults);
 
       expect(scaleMin).toBeLessThan(0);
       expect(scaleMax).toBe(-scaleMin);
@@ -151,11 +143,7 @@ describe("mapUtils - createElevationFunction", () => {
         ["13005", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } }],
       ]);
 
-      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "absenteeTurnoutSameDay",
-        true,
-        mockLocationResults,
-      );
+      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction("absenteeTurnoutSameDay", true, mockLocationResults);
 
       expect(elevationMin).toBeCloseTo(0.75, 2);
       expect(elevationMax).toBeCloseTo(1.55, 2);
@@ -186,12 +174,7 @@ describe("mapUtils - createElevationFunction", () => {
         ["13005", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } }],
       ]);
 
-      const { elevationFunction: halfScaleFn } = createElevationFunction(
-        "absenteeTurnoutSameDay",
-        true,
-        mockLocationResults,
-        0.5,
-      );
+      const { elevationFunction: halfScaleFn } = createElevationFunction("absenteeTurnoutSameDay", true, mockLocationResults, 0.5);
       const maxHalf = halfScaleFn({
         properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } },
       });
@@ -204,11 +187,7 @@ describe("mapUtils - createElevationFunction", () => {
         ["13003", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } }],
       ]);
 
-      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "absenteeTurnoutSameDay",
-        true,
-        identicalResults,
-      );
+      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction("absenteeTurnoutSameDay", true, identicalResults);
 
       expect(elevationMin).toBe(1.0);
       expect(elevationMax).toBe(1.0);
@@ -222,9 +201,7 @@ describe("mapUtils - createElevationFunction", () => {
     });
 
     it("returns 0 for features missing the elevation property", () => {
-      const mockLocationResults = new Map([
-        ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } }],
-      ]);
+      const mockLocationResults = new Map([["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } }]]);
       const { elevationFunction } = createElevationFunction("absenteeTurnoutSameDay", true, mockLocationResults);
 
       expect(elevationFunction({ properties: {} })).toBe(0);
@@ -239,11 +216,7 @@ describe("mapUtils - createElevationFunction", () => {
         ["13121", { absenteeCurrent: { totalAbsenteeVotes: 80000 } }], // Fulton
       ]);
 
-      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(
-        "absenteeVotes",
-        true,
-        mockLocationResults,
-      );
+      const { elevationFunction, elevationMin, elevationMax } = createElevationFunction("absenteeVotes", true, mockLocationResults);
 
       expect(elevationMin).toBe(1000);
       expect(elevationMax).toBe(80000);
@@ -361,11 +334,7 @@ describe("mapUtils - Same-Day Turnout threshold filter utilities", () => {
     expect(statsAboveOne.matchCount).toBe(2);
     expect(statsAboveOne.totalCount).toBe(3);
 
-    const statsBelowNinety = getTurnoutSameDayStats(
-      sampleResults,
-      { enabled: true, operator: "lte", threshold: 0.9 },
-      true,
-    );
+    const statsBelowNinety = getTurnoutSameDayStats(sampleResults, { enabled: true, operator: "lte", threshold: 0.9 }, true);
     expect(statsBelowNinety.matchCount).toBe(1);
     expect(statsBelowNinety.totalCount).toBe(3);
   });

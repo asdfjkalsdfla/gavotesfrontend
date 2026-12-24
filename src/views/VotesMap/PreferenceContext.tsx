@@ -24,10 +24,7 @@ interface IProps {
 }
 
 export function MapsPreferenceContextProvider({ children }: IProps): React.ReactNode {
-  const [elevationApproach, updateElevationApproach] = useSearchParamState(
-    "elevationApproach",
-    DEFAULT_ELEVATION_APPROACH,
-  );
+  const [elevationApproach, updateElevationApproach] = useSearchParamState("elevationApproach", DEFAULT_ELEVATION_APPROACH);
   const [colorApproach, updateColorApproach] = useSearchParamState("colorApproach", DEFAULT_COLOR_APPROACH);
   const [turnoutFilter, updateTurnoutFilter] = useState<ITurnoutFilter>({
     enabled: false,

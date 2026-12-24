@@ -26,15 +26,7 @@ describe("MapScale - toCssColor utility", () => {
 describe("MapScale - Render logic", () => {
   it("renders continuous color gradient and labels for Vote Share", () => {
     const mockScale = (t) => [Math.round(255 * (1 - t)), 0, Math.round(255 * t)];
-    render(
-      <MapScale
-        scaleToColorFunction={mockScale}
-        scaleMin={0}
-        scaleMax={1}
-        colorApproach="voteShare"
-        elevationApproach="none"
-      />,
-    );
+    render(<MapScale scaleToColorFunction={mockScale} scaleMin={0} scaleMax={1} colorApproach="voteShare" elevationApproach="none" />);
 
     expect(screen.getByText("Vote Share (Rep / Dem)")).toBeDefined();
     expect(screen.getByText("R 100%")).toBeDefined();
@@ -43,15 +35,7 @@ describe("MapScale - Render logic", () => {
   });
 
   it("renders bubble legend for scatter plot modes (Vote Margin) and hides continuous color bar", () => {
-    render(
-      <MapScale
-        scaleToColorFunction={null}
-        scaleMin={0}
-        scaleMax={0}
-        colorApproach="voteMargin"
-        elevationApproach="none"
-      />,
-    );
+    render(<MapScale scaleToColorFunction={null} scaleMin={0} scaleMax={0} colorApproach="voteMargin" elevationApproach="none" />);
 
     expect(screen.getByText("Vote Margin")).toBeDefined();
     expect(screen.getByText("Republican")).toBeDefined();
@@ -99,15 +83,7 @@ describe("MapScale - Render logic", () => {
   });
 
   it("returns null when no scale, no scatter, and no elevation applies", () => {
-    const { container } = render(
-      <MapScale
-        scaleToColorFunction={null}
-        scaleMin={0}
-        scaleMax={0}
-        colorApproach="none"
-        elevationApproach="none"
-      />,
-    );
+    const { container } = render(<MapScale scaleToColorFunction={null} scaleMin={0} scaleMax={0} colorApproach="none" elevationApproach="none" />);
 
     expect(container.firstChild).toBeNull();
   });

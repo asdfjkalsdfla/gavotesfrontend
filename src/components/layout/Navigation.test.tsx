@@ -95,4 +95,13 @@ describe("Navigation", () => {
     fireEvent.click(mobileMapLink!);
     expect(screen.queryByRole("dialog", { name: "Navigation menu" })).toBeNull();
   });
+
+  it("renders search button when onOpenSearch is provided and triggers it on click", () => {
+    const onOpenSearch = vi.fn();
+    render(<Navigation displayType="map" showOptions={false} updateShowOptions={vi.fn()} onOpenSearch={onOpenSearch} />);
+
+    const searchBtn = screen.getByRole("button", { name: "Search counties and precincts" });
+    fireEvent.click(searchBtn);
+    expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
 });

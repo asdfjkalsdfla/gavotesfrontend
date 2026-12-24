@@ -97,11 +97,7 @@ describe("AbsenteeBallotsComparison Test", () => {
 
     // Statewide election is currently at Day -25
     const statewideDaysOut = -25;
-    const comparison = new AbsenteeBallotsComparison(
-      currentElectionPrecinct,
-      baseElectionPrecinct,
-      statewideDaysOut,
-    );
+    const comparison = new AbsenteeBallotsComparison(currentElectionPrecinct, baseElectionPrecinct, statewideDaysOut);
 
     // Baseline votes should be queried as of statewide date (-25), giving 30 (not 20)
     expect(comparison.previousVotesSameDay).toBe(30);

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ABSENTEE_METRICS,
   DEMOGRAPHIC_METRICS,
+  DEMOGRAPHICS_DEPENDENT_METRICS,
   MAP_BUBBLE_METRICS,
   MAP_COLOR_METRICS,
   SCATTER_X_METRICS,
@@ -20,6 +21,10 @@ describe("metrics catalog", () => {
     expect(DEMOGRAPHIC_METRICS.has("collegePer")).toBe(true);
     expect(DEMOGRAPHIC_METRICS.has("medianIncome")).toBe(true);
     expect(DEMOGRAPHIC_METRICS.has("voteShare")).toBe(false);
+    expect(DEMOGRAPHIC_METRICS.has("vapTurnout")).toBe(false);
+    expect(DEMOGRAPHICS_DEPENDENT_METRICS.has("vapTurnout")).toBe(true);
+    expect(DEMOGRAPHICS_DEPENDENT_METRICS.has("collegePer")).toBe(true);
+    expect(DEMOGRAPHICS_DEPENDENT_METRICS.has("voteShare")).toBe(false);
 
     expect(ABSENTEE_METRICS.has("absenteeTurnoutSameDay")).toBe(true);
     expect(ABSENTEE_METRICS.has("absenteeVotes")).toBe(true);
@@ -63,7 +68,7 @@ describe("metrics catalog", () => {
     const row = {
       id: "FULTON",
       CTYNAME: "FULTON",
-      electionResultsCurrent: { perDemocratic: 0.72, perRepublican: 0.28, marginDemocratic: 140000 },
+      electionResultsCurrent: { perDemocratic: 0.72, perRepublican: 0.28, marginDemocratic: 140000, estVapTurnout: 0.685 },
       electionResultsBase: { perDemocratic: 0.7 },
       electionResultsComparison: {
         perShiftDemocratic: 0.03,
@@ -79,6 +84,7 @@ describe("metrics catalog", () => {
     expect(getMetricValue(row, "voteMargin")).toBe(140000);
     expect(getMetricValue(row, "voteSwing")).toBe(0.03);
     expect(getMetricValue(row, "turnoutPercent")).toBe(1.05);
+    expect(getMetricValue(row, "vapTurnout")).toBe(0.685);
     expect(getMetricValue(row, "absenteeTurnoutSameDay")).toBe(1.15);
     expect(getMetricValue(row, "whitePer")).toBe(0.42);
     expect(getMetricValue(row, "collegePer")).toBe(0.55);
@@ -91,6 +97,7 @@ describe("metrics catalog", () => {
     expect(formatMetricValue(140000, "voteMargin")).toBe("D+140,000");
     expect(formatMetricValue(1.15, "absenteeTurnoutSameDay")).toBe("1.15×");
     expect(formatMetricValue(0.42, "whitePer")).toBe("42.0%");
+    expect(formatMetricValue(0.685, "vapTurnout")).toBe("68.5%");
     expect(formatMetricValue(84250, "medianIncome")).toBe("$84,250");
   });
 });

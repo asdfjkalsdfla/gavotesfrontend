@@ -100,7 +100,9 @@ describe("combineElectionData", () => {
     const fulton = result.get("FULTON");
     expect(fulton).toBeDefined();
     expect(fulton?.electionResultsCurrent?.totalVotes).toBe(1000);
+    expect(fulton?.electionResultsCurrent?.estVapTurnout).toBeCloseTo(1000 / 800);
     expect(fulton?.electionResultsBase?.totalVotes).toBe(900);
+    expect(fulton?.electionResultsBase?.estVapTurnout).toBeCloseTo(900 / 800);
     expect(fulton?.electionResultsComparison).toBeDefined();
     expect(fulton?.absenteeBallotComparison?.previousVotesSameDay).toBe(350);
     expect(fulton?.demographics?.whitePer).toBeCloseTo(0.4);
