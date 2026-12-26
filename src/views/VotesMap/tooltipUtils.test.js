@@ -1,166 +1,99 @@
-import { describe, it, expect, vi } from "vitest";
-import { createMapTooltip, shouldShowTooltip, formatTooltipValue } from "./tooltipUtils";
+import { describe, it, expect } from "vitest";
+import { extractTooltipData } from "./tooltipUtils";
 
-describe("tooltipUtils - createMapTooltip", () => {
-  const updateActiveHover = vi.fn();
+describe("tooltipUtils - extractTooltipData", () => {
+  it("returns null when object is null or undefined", () => {
+    expect(
+      extractTooltipData({
+        object: null,
+        colorApproach: "voteShare",
+        elevationApproach: "absenteeTurnoutSameDay",
+      }),
+    ).toBeNull();
+  });
 
-  it("returns null and clears active hover when object is null", () => {
-    const tooltip = createMapTooltip({
-      object: null,
+  it("resolves metrics via locationResults lookup without cloned GeoJSON properties", () => {
+    const locationResults = new Map([
+      [
+        "13121",
+        {
+          CTYNAME: "Fulton",
+          electionResultsCurrent: { perDemocratic: 0.728 },
+          absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 },
+        },
+      ],
+    ]);
+
+    const data = extractTooltipData({
+      object: { properties: { id: "13121", CTYNAME: "Fulton" } },
       colorApproach: "voteShare",
       elevationApproach: "absenteeTurnoutSameDay",
-      updateActiveHover,
+      locationResults,
     });
 
-    expect(tooltip).toBeNull();
-    expect(updateActiveHover).toHaveBeenCalledWith(null);
-  });
-
-  it("updates active hover with feature id", () => {
-    const feature = {
-      properties: { id: "13121", CTYNAME: "Fulton", electionResultsCurrent: { perDemocratic: 0.728 } },
-    };
-
-    createMapTooltip({
-      object: feature,
-      colorApproach: "voteShare",
-      elevationApproach: "none",
-      updateActiveHover,
+    expect(data).toEqual({
+      featureId: "13121",
+      name: "Fulton",
+      colorText: "D 72.8%",
+      elevationText: "1.15×",
     });
-
-    expect(updateActiveHover).toHaveBeenCalledWith("13121");
   });
 
-  it("formats Vote Share with party and percentage (R 75.0% for Dem 0.25)", () => {
-    const featureRep = {
-      properties: {
-        id: "13001",
-        CTYNAME: "Appling",
-        electionResultsCurrent: { perDemocratic: 0.25 },
+  it("formats Republican Vote Share (R 75.0% for Dem 0.25)", () => {
+    const data = extractTooltipData({
+      object: {
+        properties: {
+          id: "13001",
+          CTYNAME: "Appling",
+          electionResultsCurrent: { perDemocratic: 0.25 },
+        },
       },
-    };
-
-    const tooltip = createMapTooltip({
-      object: featureRep,
       colorApproach: "voteShare",
       elevationApproach: "none",
-      updateActiveHover,
     });
 
-    expect(tooltip.html).toContain("Appling");
-    expect(tooltip.html).toContain("Color: R 75.0%");
-  });
-
-  it("formats Vote Share with Democratic party for Dem > 50%", () => {
-    const featureDem = {
-      properties: {
-        id: "13121",
-        CTYNAME: "Fulton",
-        electionResultsCurrent: { perDemocratic: 0.728 },
-      },
-    };
-
-    const tooltip = createMapTooltip({
-      object: featureDem,
-      colorApproach: "voteShare",
-      elevationApproach: "none",
-      updateActiveHover,
-    });
-
-    expect(tooltip.html).toContain("Fulton");
-    expect(tooltip.html).toContain("Color: D 72.8%");
+    expect(data?.name).toBe("Appling");
+    expect(data?.colorText).toBe("R 75.0%");
+    expect(data?.elevationText).toBeUndefined();
   });
 
   it("formats Vote Margin with D+ and R+ indicators and integer count", () => {
-    const featureDem = {
-      properties: {
-        id: "13121",
-        CTYNAME: "Fulton",
-        electionResultsCurrent: { marginDemocratic: 142500 },
+    const dataDem = extractTooltipData({
+      object: {
+        properties: {
+          id: "13121",
+          CTYNAME: "Fulton",
+          electionResultsCurrent: { marginDemocratic: 142500 },
+        },
       },
-    };
-    const tooltipDem = createMapTooltip({
-      object: featureDem,
       colorApproach: "voteMargin",
       elevationApproach: "none",
-      updateActiveHover,
     });
-    expect(tooltipDem.html).toContain("Color: D+142,500");
+    expect(dataDem?.colorText).toBe("D+142,500");
 
-    const featureRep = {
-      properties: {
-        id: "13057",
-        CTYNAME: "Cherokee",
-        electionResultsCurrent: { marginDemocratic: -45200 },
+    const dataRep = extractTooltipData({
+      object: {
+        properties: {
+          id: "13057",
+          CTYNAME: "Cherokee",
+          electionResultsCurrent: { marginDemocratic: -45200 },
+        },
       },
-    };
-    const tooltipRep = createMapTooltip({
-      object: featureRep,
       colorApproach: "voteMargin",
       elevationApproach: "none",
-      updateActiveHover,
     });
-    expect(tooltipRep.html).toContain("Color: R+45,200");
+    expect(dataRep?.colorText).toBe("R+45,200");
   });
 
-  it("formats 3D elevation turnout ratio with multiplier symbol", () => {
-    const feature = {
-      properties: {
-        id: "13121",
-        CTYNAME: "Fulton",
-        electionResultsCurrent: { perDemocratic: 0.728 },
-        absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 },
-      },
-    };
-
-    const tooltip = createMapTooltip({
-      object: feature,
+  it("returns only featureId (no text fields) when feature has neither color nor elevation data", () => {
+    const data = extractTooltipData({
+      object: { properties: { id: "13000" } },
       colorApproach: "voteShare",
       elevationApproach: "absenteeTurnoutSameDay",
-      updateActiveHover,
     });
 
-    expect(tooltip.html).toContain("Height: 1.15×");
-  });
-
-  it("returns null if feature has neither color nor elevation data", () => {
-    const emptyFeature = {
-      properties: { id: "13000" },
-    };
-
-    const tooltip = createMapTooltip({
-      object: emptyFeature,
-      colorApproach: "voteShare",
-      elevationApproach: "absenteeTurnoutSameDay",
-      updateActiveHover,
-    });
-
-    expect(tooltip).toBeNull();
-  });
-});
-
-describe("tooltipUtils - shouldShowTooltip", () => {
-  it("returns false for null object or object without data", () => {
-    expect(shouldShowTooltip(null, "voteShare", "none")).toBe(false);
-    expect(shouldShowTooltip({ properties: {} }, "voteShare", "none")).toBe(false);
-  });
-
-  it("returns true when color or elevation data exists", () => {
-    const featureWithColor = {
-      properties: { electionResultsCurrent: { perDemocratic: 0.45 } },
-    };
-    expect(shouldShowTooltip(featureWithColor, "voteShare", "none")).toBe(true);
-
-    const featureWithElevation = {
-      properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.1 } },
-    };
-    expect(shouldShowTooltip(featureWithElevation, "none", "absenteeTurnoutSameDay")).toBe(true);
-  });
-});
-
-describe("tooltipUtils - formatTooltipValue", () => {
-  it("formats percentages and vote shifts correctly", () => {
-    expect(formatTooltipValue(0.485, "voteShare")).toBe("48.5%");
-    expect(formatTooltipValue(12500, "voteShift")).toBe("12,500");
+    expect(data).toEqual({ featureId: "13000" });
+    expect(data?.colorText).toBeUndefined();
+    expect(data?.elevationText).toBeUndefined();
   });
 });

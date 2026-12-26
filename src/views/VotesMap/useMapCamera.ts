@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { DEFAULT_COLOR_APPROACH } from "@/config/defaults";
 import boundingBoxesForCounties from "@/data/VotesMapCountiesBB.json";
@@ -21,7 +21,6 @@ interface UseMapCameraOptions {
   elevationApproach: string;
   colorApproach: string;
   updateColorApproach?: React.Dispatch<React.SetStateAction<string>>;
-  initialZoom: number;
   userHasSetLevel: boolean;
   updateIsCountyLevel: (isCounty: boolean) => void;
   isLoadingGeoJSON: boolean;
@@ -32,7 +31,6 @@ export function useMapCamera({
   elevationApproach,
   colorApproach,
   updateColorApproach,
-  initialZoom,
   userHasSetLevel,
   updateIsCountyLevel,
   isLoadingGeoJSON,
@@ -41,7 +39,9 @@ export function useMapCamera({
   const [userPrefersFlat, setUserPrefersFlat] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [hasShownMap, setHasShownMap] = useState(false);
-  const [currentZoomLevel, updateCurrentZoomLevel] = useState(initialZoom);
+
+  // Track last auto-switched level so pan/zoom frames never trigger redundant state updates
+  const lastAutoCountyLevelRef = useRef<boolean | null>(null);
 
   const is3DMode = elevationApproach !== "none" && !userPrefersFlat;
 
@@ -54,35 +54,33 @@ export function useMapCamera({
     }
   }, [colorApproach, elevationApproach, is3DMode]);
 
-  const initialViewState = useMemo(() => {
-    const is3D = elevationApproach !== "none";
-    const initialPitch = is3D ? PERSPECTIVE_3D.pitch : PERSPECTIVE_2D.pitch;
-    const initialBearing = is3D ? PERSPECTIVE_3D.bearing : PERSPECTIVE_2D.bearing;
-    const boundingBox = COUNTY_BOUNDS[countyFilter || "STATE"];
+  const is3DInitial = elevationApproach !== "none";
+  const initialPitch = is3DInitial ? PERSPECTIVE_3D.pitch : PERSPECTIVE_2D.pitch;
+  const initialBearing = is3DInitial ? PERSPECTIVE_3D.bearing : PERSPECTIVE_2D.bearing;
+  const boundingBox = COUNTY_BOUNDS[countyFilter || "STATE"];
+  const backupZoom = countyFilter ? 10 : 6.7;
+  const backupLatLong = { latitude: 32.7, longitude: -82.5641 };
 
-    const backupZoom = countyFilter ? 10 : 6.7;
-    const backupLatLong = { latitude: 32.7, longitude: -82.5641 };
-    return {
-      ...(boundingBox
-        ? {
-            bounds: boundingBox,
-            fitBoundsOptions: {
-              maxZoom: 12,
-              padding: { left: 28, right: 28, bottom: 64, top: is3D ? 56 : 24 },
-              pitch: initialPitch,
-              bearing: initialBearing,
-            },
-          }
-        : {
-            ...backupLatLong,
-            zoom: backupZoom,
-          }),
-      minZoom: 5,
-      maxZoom: 20,
-      pitch: initialPitch,
-      bearing: initialBearing,
-    };
-  }, [countyFilter, elevationApproach]);
+  const initialViewState = {
+    ...(boundingBox
+      ? {
+          bounds: boundingBox,
+          fitBoundsOptions: {
+            maxZoom: 12,
+            padding: { left: 28, right: 28, bottom: 64, top: is3DInitial ? 56 : 24 },
+            pitch: initialPitch,
+            bearing: initialBearing,
+          },
+        }
+      : {
+          ...backupLatLong,
+          zoom: backupZoom,
+        }),
+    minZoom: 5,
+    maxZoom: 20,
+    pitch: initialPitch,
+    bearing: initialBearing,
+  };
 
   // Adjust pitch and bearing when changing the elevation approach
   useEffect(() => {
@@ -179,12 +177,15 @@ export function useMapCamera({
   };
 
   const updateZoomLevel = (viewState: { zoom: number; pitch?: number }) => {
-    updateCurrentZoomLevel(viewState.zoom);
     if (typeof viewState.pitch === "number") {
       setUserPrefersFlat(viewState.pitch <= 15);
     }
     if (!userHasSetLevel) {
-      updateIsCountyLevel(viewState.zoom <= TRANSITION_ZOOM);
+      const nextIsCounty = viewState.zoom <= TRANSITION_ZOOM;
+      if (lastAutoCountyLevelRef.current !== nextIsCounty) {
+        lastAutoCountyLevelRef.current = nextIsCounty;
+        updateIsCountyLevel(nextIsCounty);
+      }
     }
   };
 
@@ -194,7 +195,6 @@ export function useMapCamera({
     is3DMode,
     isMapLoaded,
     hasShownMap,
-    currentZoomLevel,
     togglePerspective,
     rotateCamera,
     resetCameraView,

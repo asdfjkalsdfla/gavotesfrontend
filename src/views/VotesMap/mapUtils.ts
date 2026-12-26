@@ -10,6 +10,7 @@ import type {
   MapFeatureProperties,
   RGBColor,
   ScaleToColorFunction,
+  TurnoutBounds,
   TurnoutStats,
 } from "./types";
 import { interpolateGreens, interpolateBlues, interpolateReds } from "d3-scale-chromatic";
@@ -36,6 +37,23 @@ const COLOR_SCALE_DEM_V_REP = scaleLinear<RGBColor>()
     [8, 28, 88], // 1.00: Midnight Navy
   ]);
 
+type FeatureOrProperties = GeoJSONFeature | MapFeatureProperties | CombinedElectionRow | null | undefined;
+
+/**
+ * Resolves election metrics for a GeoJSON feature or properties object by checking
+ * `locationResults` by feature id first (avoiding GeoJSON cloning), falling back to
+ * embedded properties when no lookup map is supplied.
+ */
+export const resolveLocationRow = (item: FeatureOrProperties, locationResults?: Map<string, CombinedElectionRow> | null): CombinedElectionRow | undefined => {
+  if (!item) return undefined;
+  const props = "properties" in item ? item.properties : item;
+  const id = typeof props === "object" && props !== null && "id" in props ? props.id : undefined;
+  if (typeof id === "string" && locationResults?.has(id)) {
+    return locationResults.get(id);
+  }
+  return props as CombinedElectionRow | undefined;
+};
+
 // Utility function to convert D3 color string to RGB array
 export const convertD3ColorToArray = (color: string): RGBColor => {
   const parts = color
@@ -46,15 +64,14 @@ export const convertD3ColorToArray = (color: string): RGBColor => {
   return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
 };
 
-// Elevation function factory
+// Unscaled elevation function factory (height multiplier is applied on the GPU via `elevationScale`)
 export const createElevationFunction = (
   elevationApproach: string,
   isCountyLevel: boolean,
   locationResults: Map<string, CombinedElectionRow>,
-  heightScaleMultiplier = 1,
 ): { elevationFunction: ElevationFunction | null; elevationMin: number; elevationMax: number } => {
   const baseElevation = isCountyLevel ? 600 : 200;
-  const heightScale = (isCountyLevel ? 24000 : 6000) * heightScaleMultiplier;
+  const heightScale = isCountyLevel ? 24000 : 6000;
   // Gentle power curve (0.82) preserves clear height hierarchy without turning mid-range counties into a wall
   const shapeHeight = (n: number) => Math.pow(Math.min(1, Math.max(0, n)), isCountyLevel ? 0.82 : 0.85);
   let elevationMin = 0;
@@ -71,8 +88,8 @@ export const createElevationFunction = (
     elevationMin = values.length > 0 ? Math.min(...values) : 0;
     elevationMax = values.length > 0 ? Math.max(...values) : 1;
     const elevationFunction: ElevationFunction = (f) => {
-      const votes = getMetricValue(f.properties as CombinedElectionRow, "absenteeVotes");
-      return votes ? baseElevation + votes * (isCountyLevel ? 0.25 : 1.5) * heightScaleMultiplier : 0;
+      const votes = getMetricValue(resolveLocationRow(f, locationResults), "absenteeVotes");
+      return votes ? baseElevation + votes * (isCountyLevel ? 0.25 : 1.5) : 0;
     };
     return { elevationFunction, elevationMin, elevationMax };
   }
@@ -87,7 +104,7 @@ export const createElevationFunction = (
   }
 
   const elevationFunction: ElevationFunction = (f) => {
-    const rawVal = getMetricValue(f.properties as CombinedElectionRow, metricId);
+    const rawVal = getMetricValue(resolveLocationRow(f, locationResults), metricId);
     if (rawVal === undefined || rawVal === null) return 0;
     // When all counties have identical values (e.g. comparing year to itself)
     if (elevationMax <= elevationMin) {
@@ -127,7 +144,7 @@ export const createColorFunction = (
     const scaleToColorFunction = (value: number): string => (value < 0.5 ? interpolateReds(1 - 2 * value) : interpolateBlues(2 * (value - 0.5)));
 
     const colorFunction: ColorFunction = (f) => {
-      const rawVal = getMetricValue(f.properties as CombinedElectionRow, "voteSwing");
+      const rawVal = getMetricValue(resolveLocationRow(f, locationResults), "voteSwing");
       if (rawVal === undefined) return [255, 255, 255, 0];
       const perAdjusted = normalizeZeroCenterToZeroOne(rawVal, scaleMin, scaleMax);
       return convertD3ColorToArray(scaleToColorFunction(perAdjusted));
@@ -138,7 +155,7 @@ export const createColorFunction = (
   if (!colorApproach || colorApproach === "voteShare") {
     const scaleToColorFunction: ScaleToColorFunction = (t) => COLOR_SCALE_DEM_V_REP(t);
     const colorFunction: ColorFunction = (f) => {
-      const value = getMetricValue(f.properties as CombinedElectionRow, "voteShare");
+      const value = getMetricValue(resolveLocationRow(f, locationResults), "voteShare");
       if (value === undefined || value === null) return MISSING_DATA_COLOR;
       return COLOR_SCALE_DEM_V_REP(value);
     };
@@ -152,7 +169,7 @@ export const createColorFunction = (
   );
   const scaleToColorFunction = colorApproach === "absenteeVotes" ? interpolateBlues : interpolateGreens;
   const colorFunction: ColorFunction = (f) => {
-    const rawVal = getMetricValue(f.properties as CombinedElectionRow, colorApproach);
+    const rawVal = getMetricValue(resolveLocationRow(f, locationResults), colorApproach);
     if (rawVal === undefined || rawVal === null) return MISSING_DATA_COLOR;
     const value = normalizeZeroOne(rawVal, scaleMin, scaleMax);
     return convertD3ColorToArray(scaleToColorFunction(value ?? 0));
@@ -160,80 +177,77 @@ export const createColorFunction = (
   return { colorFunction, scaleToColorFunction, scaleMin, scaleMax };
 };
 
-// Data processing utilities
-export const processGeoJSONData = (
-  dataGeoJSONBase: GeoJSONFeatureCollection | null | undefined,
-  locationResults: Map<string, CombinedElectionRow> | null | undefined,
-): GeoJSONFeatureCollection | null => {
-  if (!dataGeoJSONBase || !locationResults) return null;
-
-  const features = dataGeoJSONBase.features.map((feature) => {
-    const votingResultRaw = feature.properties;
-    const id = votingResultRaw?.id;
-    const properties = id && locationResults.has(id) ? locationResults.get(id) : {};
-    return {
-      ...feature,
-      properties: { ...feature.properties, ...properties },
-    };
-  });
-
-  return { ...dataGeoJSONBase, features };
-};
-
 export const extractSimpleData = (dataGeoJSONBase: GeoJSONFeatureCollection | null | undefined): MapFeatureProperties[] => {
   return dataGeoJSONBase?.features?.map((feature) => feature.properties) || [];
 };
 
-type FeatureOrProperties = GeoJSONFeature | MapFeatureProperties | CombinedElectionRow | null | undefined;
-
 // Extract Same-Day Absentee Turnout ratio from either a GeoJSON feature or a properties/row object
-export const getTurnoutSameDayValue = (item: FeatureOrProperties): number | undefined => {
-  const props = item && "properties" in item ? item.properties : item;
-  const val = getMetricValue(props as CombinedElectionRow | undefined, "absenteeTurnoutSameDay");
+export const getTurnoutSameDayValue = (item: FeatureOrProperties, locationResults?: Map<string, CombinedElectionRow> | null): number | undefined => {
+  const val = getMetricValue(resolveLocationRow(item, locationResults), "absenteeTurnoutSameDay");
   return typeof val === "number" && Number.isFinite(val) ? val : undefined;
 };
 
 // Build a filter predicate for absenteeTurnoutSameDay threshold filtering
-export const createTurnoutFilterPredicate = (turnoutFilter: ITurnoutFilter | null | undefined): ((item: FeatureOrProperties) => boolean) | null => {
+export const createTurnoutFilterPredicate = (
+  turnoutFilter: ITurnoutFilter | null | undefined,
+  locationResults?: Map<string, CombinedElectionRow> | null,
+): ((item: FeatureOrProperties) => boolean) | null => {
   if (!turnoutFilter || !turnoutFilter.enabled) return null;
   const threshold = Number(turnoutFilter.threshold);
   if (!Number.isFinite(threshold)) return null;
   const operator = turnoutFilter.operator === "lte" ? "lte" : "gte";
 
   return (item) => {
-    const val = getTurnoutSameDayValue(item);
+    const val = getTurnoutSameDayValue(item, locationResults);
     if (val === undefined) return false;
     return operator === "lte" ? val <= threshold : val >= threshold;
   };
 };
 
-// Compute min, max, matchCount, and totalCount for absenteeTurnoutSameDay across locationResults
+// Compute quantile min/max and cached numeric values once per dataset/level change
+export const getTurnoutSameDayBounds = (locationResults: Map<string, CombinedElectionRow> | null | undefined, isCountyLevel = true): TurnoutBounds => {
+  if (!locationResults || typeof locationResults.values !== "function") {
+    return { min: 0, max: 1, values: [] };
+  }
+
+  const values = [...locationResults.values()].map((datapoint) => getTurnoutSameDayValue(datapoint)).filter((v): v is number => v !== undefined);
+  if (values.length === 0) {
+    return { min: 0, max: 1, values };
+  }
+
+  const [min, max] = quantile(values, isCountyLevel ? [0.0, 1.0] : [0.02, 0.98]);
+  return { min, max, values };
+};
+
+// Cheap O(n) match counting from precomputed turnout bounds (no re-sorting on slider drag)
+export const countTurnoutSameDayMatches = (bounds: TurnoutBounds, turnoutFilter: ITurnoutFilter | null = null): TurnoutStats => {
+  const { min, max, values } = bounds;
+  if (values.length === 0) {
+    return { min: 0, max: 1, matchCount: 0, totalCount: 0 };
+  }
+
+  let matchCount = values.length;
+  if (turnoutFilter?.enabled) {
+    const threshold = Number(turnoutFilter.threshold);
+    if (Number.isFinite(threshold)) {
+      const isLte = turnoutFilter.operator === "lte";
+      matchCount = 0;
+      for (const val of values) {
+        if (isLte ? val <= threshold : val >= threshold) {
+          matchCount++;
+        }
+      }
+    }
+  }
+
+  return { min, max, matchCount, totalCount: values.length };
+};
+
+// Convenience wrapper combining bounds and match count
 export const getTurnoutSameDayStats = (
   locationResults: Map<string, CombinedElectionRow> | null | undefined,
   turnoutFilter: ITurnoutFilter | null = null,
   isCountyLevel = true,
 ): TurnoutStats => {
-  if (!locationResults || typeof locationResults.values !== "function") {
-    return { min: 0, max: 1, matchCount: 0, totalCount: 0 };
-  }
-
-  const values = [...locationResults.values()].map((datapoint) => getTurnoutSameDayValue(datapoint)).filter((v): v is number => v !== undefined);
-
-  if (values.length === 0) {
-    return { min: 0, max: 1, matchCount: 0, totalCount: 0 };
-  }
-
-  const [min, max] = quantile(values, isCountyLevel ? [0.0, 1.0] : [0.02, 0.98]);
-  const predicate = createTurnoutFilterPredicate(turnoutFilter);
-  const matchCount =
-    predicate && turnoutFilter
-      ? values.filter((val) => (turnoutFilter.operator === "lte" ? val <= turnoutFilter.threshold : val >= turnoutFilter.threshold)).length
-      : values.length;
-
-  return {
-    min,
-    max,
-    matchCount,
-    totalCount: values.length,
-  };
+  return countTurnoutSameDayMatches(getTurnoutSameDayBounds(locationResults, isCountyLevel), turnoutFilter);
 };

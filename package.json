@@ -8,6 +8,7 @@
     "@deck.gl/core": "^10.0.0",
     "@deck.gl/layers": "^10.0.0",
     "@deck.gl/maplibre": "^10.0.0",
+    "@deck.gl/react": "^10.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/charts": "^1.5.1",
     "@tanstack/react-charts": "^1.5.1",

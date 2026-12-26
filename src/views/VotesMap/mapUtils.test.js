@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
+  countTurnoutSameDayMatches,
   createColorFunction,
   createElevationFunction,
-  processGeoJSONData,
   extractSimpleData,
+  resolveLocationRow,
   convertD3ColorToArray,
+  getTurnoutSameDayBounds,
   getTurnoutSameDayValue,
   createTurnoutFilterPredicate,
   getTurnoutSameDayStats,
@@ -29,7 +31,6 @@ describe("mapUtils - createColorFunction", () => {
       const color = colorFunction(featureStrongR);
       expect(Array.isArray(color)).toBe(true);
       const [r, g, b] = color;
-      // Strong red dominance: Red must be significantly higher than Green and Blue
       expect(r).toBeGreaterThan(130);
       expect(g).toBeLessThan(40);
       expect(b).toBeLessThan(40);
@@ -53,7 +54,6 @@ describe("mapUtils - createColorFunction", () => {
       expect(r).toBeGreaterThan(240);
       expect(g).toBeGreaterThan(240);
       expect(b).toBeGreaterThan(240);
-      // Clean neutral balance (no strong color cast)
       expect(Math.abs(r - g)).toBeLessThanOrEqual(5);
       expect(Math.abs(g - b)).toBeLessThanOrEqual(5);
     });
@@ -63,19 +63,24 @@ describe("mapUtils - createColorFunction", () => {
         properties: { electionResultsCurrent: { perDemocratic: 0.7 } },
       };
       const [r, , b] = colorFunction(featureSolidD);
-      // Blue dominance
       expect(b).toBeGreaterThan(r);
       expect(b).toBeGreaterThan(160);
       expect(r).toBeLessThan(60);
     });
 
+    it("resolves metrics from locationResults by feature id without cloning GeoJSON", () => {
+      const results = new Map([["13121", { electionResultsCurrent: { perDemocratic: 0.75 } }]]);
+      const { colorFunction: fn } = createColorFunction("voteShare", true, results);
+      const [r, , b] = fn({ properties: { id: "13121", CTYNAME: "Fulton" } });
+      expect(b).toBeGreaterThan(150);
+      expect(r).toBeLessThan(50);
+    });
+
     it("provides distinct, distinguishable colors between 75% R, 62% R, and 52% R counties", () => {
-      // Prevents the regression where all Republican counties look like identical salmon pink
       const color75R = colorFunction({ properties: { electionResultsCurrent: { perDemocratic: 0.25 } } });
       const color62R = colorFunction({ properties: { electionResultsCurrent: { perDemocratic: 0.38 } } });
       const color52R = colorFunction({ properties: { electionResultsCurrent: { perDemocratic: 0.48 } } });
 
-      // Calculate Euclidean color distance between the stops
       const dist = (c1, c2) => Math.sqrt((c1[0] - c2[0]) ** 2 + (c1[1] - c2[1]) ** 2 + (c1[2] - c2[2]) ** 2);
 
       expect(dist(color75R, color62R)).toBeGreaterThan(25);
@@ -116,13 +121,11 @@ describe("mapUtils - createColorFunction", () => {
       expect(scaleMin).toBeLessThan(0);
       expect(scaleMax).toBe(-scaleMin);
 
-      // Negative shift (shift to Republican)
-      const colorRep = colorFunction({ properties: { electionResultsComparison: { perShiftDemocratic: -0.1 } } });
-      expect(colorRep[0]).toBeGreaterThan(colorRep[2]); // R > B
+      const colorRep = colorFunction({ properties: { id: "1" } });
+      expect(colorRep[0]).toBeGreaterThan(colorRep[2]);
 
-      // Positive shift (shift to Democratic)
-      const colorDem = colorFunction({ properties: { electionResultsComparison: { perShiftDemocratic: 0.1 } } });
-      expect(colorDem[2]).toBeGreaterThan(colorDem[0]); // B > R
+      const colorDem = colorFunction({ properties: { id: "2" } });
+      expect(colorDem[2]).toBeGreaterThan(colorDem[0]);
     });
   });
 });
@@ -136,7 +139,7 @@ describe("mapUtils - createElevationFunction", () => {
   });
 
   describe("Dynamic scaling across election years (absenteeTurnoutSameDay)", () => {
-    it("dynamically calculates elevationMin and elevationMax from actual locationResults", () => {
+    it("dynamically calculates elevationMin and elevationMax from actual locationResults via id lookup", () => {
       const mockLocationResults = new Map([
         ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.75 } }],
         ["13003", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.1 } }],
@@ -148,37 +151,15 @@ describe("mapUtils - createElevationFunction", () => {
       expect(elevationMin).toBeCloseTo(0.75, 2);
       expect(elevationMax).toBeCloseTo(1.55, 2);
 
-      // Minimum value gets base elevation (600)
-      const minElevation = elevationFunction({
-        properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.75 } },
-      });
+      const minElevation = elevationFunction({ properties: { id: "13001" } });
       expect(minElevation).toBeCloseTo(600, 0);
 
-      // Maximum value gets base elevation + heightScale (600 + 24000 = 24600)
-      const maxElevation = elevationFunction({
-        properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } },
-      });
+      const maxElevation = elevationFunction({ properties: { id: "13005" } });
       expect(maxElevation).toBeCloseTo(24600, 0);
 
-      // Intermediate value scales proportionally
-      const midElevation = elevationFunction({
-        properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 } },
-      });
+      const midElevation = elevationFunction({ properties: { id: "13003" } });
       expect(midElevation).toBeGreaterThan(minElevation);
       expect(midElevation).toBeLessThan(maxElevation);
-    });
-
-    it("scales elevation proportionally when heightScaleMultiplier is provided", () => {
-      const mockLocationResults = new Map([
-        ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.75 } }],
-        ["13005", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } }],
-      ]);
-
-      const { elevationFunction: halfScaleFn } = createElevationFunction("absenteeTurnoutSameDay", true, mockLocationResults, 0.5);
-      const maxHalf = halfScaleFn({
-        properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.55 } },
-      });
-      expect(maxHalf).toBeCloseTo(600 + 12000, 0);
     });
 
     it("handles edge case when comparing year to itself (all counties have identical values) without NaN", () => {
@@ -192,9 +173,7 @@ describe("mapUtils - createElevationFunction", () => {
       expect(elevationMin).toBe(1.0);
       expect(elevationMax).toBe(1.0);
 
-      const elevation = elevationFunction({
-        properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } },
-      });
+      const elevation = elevationFunction({ properties: { id: "13001" } });
       expect(Number.isFinite(elevation)).toBe(true);
       expect(elevation).toBeGreaterThan(0);
       expect(Number.isNaN(elevation)).toBe(false);
@@ -213,7 +192,7 @@ describe("mapUtils - createElevationFunction", () => {
     it("scales elevation based on totalAbsenteeVotes", () => {
       const mockLocationResults = new Map([
         ["13001", { absenteeCurrent: { totalAbsenteeVotes: 1000 } }],
-        ["13121", { absenteeCurrent: { totalAbsenteeVotes: 80000 } }], // Fulton
+        ["13121", { absenteeCurrent: { totalAbsenteeVotes: 80000 } }],
       ]);
 
       const { elevationFunction, elevationMin, elevationMax } = createElevationFunction("absenteeVotes", true, mockLocationResults);
@@ -221,31 +200,28 @@ describe("mapUtils - createElevationFunction", () => {
       expect(elevationMin).toBe(1000);
       expect(elevationMax).toBe(80000);
 
-      const elevSmall = elevationFunction({ properties: { absenteeCurrent: { totalAbsenteeVotes: 1000 } } });
-      const elevLarge = elevationFunction({ properties: { absenteeCurrent: { totalAbsenteeVotes: 80000 } } });
+      const elevSmall = elevationFunction({ properties: { id: "13001" } });
+      const elevLarge = elevationFunction({ properties: { id: "13121" } });
 
       expect(elevLarge).toBeGreaterThan(elevSmall);
-      // In county level: baseElevation (600) + votes * 0.25
       expect(elevSmall).toBe(600 + 1000 * 0.25);
       expect(elevLarge).toBe(600 + 80000 * 0.25);
     });
   });
 });
 
-describe("mapUtils - processGeoJSONData & extractSimpleData", () => {
-  it("merges location results into GeoJSON feature properties based on ID", () => {
+describe("mapUtils - resolveLocationRow & extractSimpleData", () => {
+  it("resolves rows from locationResults by feature id and extracts static feature properties", () => {
     const rawGeoJSON = {
       type: "FeatureCollection",
       features: [
         {
           type: "Feature",
-          id: "13121",
           properties: { id: "13121", CTYNAME: "Fulton" },
           geometry: { type: "Polygon", coordinates: [] },
         },
         {
           type: "Feature",
-          id: "13089",
           properties: { id: "13089", CTYNAME: "DeKalb" },
           geometry: { type: "Polygon", coordinates: [] },
         },
@@ -257,22 +233,13 @@ describe("mapUtils - processGeoJSONData & extractSimpleData", () => {
       ["13089", { electionResultsCurrent: { marginDemocratic: 85000 } }],
     ]);
 
-    const merged = processGeoJSONData(rawGeoJSON, locationResults);
-    expect(merged).not.toBeNull();
-    expect(merged.features.length).toBe(2);
-
-    const fulton = merged.features.find((f) => f.properties.id === "13121");
-    expect(fulton.properties.CTYNAME).toBe("Fulton");
-    expect(fulton.properties.electionResultsCurrent.marginDemocratic).toBe(120000);
-
-    const simpleData = extractSimpleData(merged);
+    const simpleData = extractSimpleData(rawGeoJSON);
     expect(simpleData.length).toBe(2);
-    expect(simpleData[0].electionResultsCurrent.marginDemocratic).toBe(120000);
-  });
+    expect(simpleData[0].id).toBe("13121");
 
-  it("handles missing inputs gracefully", () => {
-    expect(processGeoJSONData(null, new Map())).toBeNull();
-    expect(processGeoJSONData({}, null)).toBeNull();
+    const fultonRow = resolveLocationRow(rawGeoJSON.features[0], locationResults);
+    expect(fultonRow.electionResultsCurrent.marginDemocratic).toBe(120000);
+    expect(resolveLocationRow(simpleData[1], locationResults).electionResultsCurrent.marginDemocratic).toBe(85000);
     expect(extractSimpleData(null)).toEqual([]);
   });
 });
@@ -292,7 +259,8 @@ describe("mapUtils - Same-Day Turnout threshold filter utilities", () => {
     ["13007", { absenteeBallotComparison: {} }],
   ]);
 
-  it("extracts turnoutAbsenteeBallotsSameDay from both GeoJSON features and raw row objects", () => {
+  it("extracts turnoutAbsenteeBallotsSameDay from GeoJSON features, id lookups, and raw row objects", () => {
+    expect(getTurnoutSameDayValue({ properties: { id: "13005" } }, sampleResults)).toBe(1.32);
     expect(
       getTurnoutSameDayValue({
         properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 } },
@@ -311,31 +279,29 @@ describe("mapUtils - Same-Day Turnout threshold filter utilities", () => {
     expect(createTurnoutFilterPredicate(null)).toBeNull();
     expect(createTurnoutFilterPredicate({ enabled: false, operator: "gte", threshold: 1.0 })).toBeNull();
 
-    const gteOne = createTurnoutFilterPredicate({ enabled: true, operator: "gte", threshold: 1.0 });
-    expect(gteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } } })).toBe(true);
-    expect(gteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.25 } } })).toBe(true);
-    expect(gteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.99 } } })).toBe(false);
+    const gteOne = createTurnoutFilterPredicate({ enabled: true, operator: "gte", threshold: 1.0 }, sampleResults);
+    expect(gteOne({ properties: { id: "13003" } })).toBe(true);
+    expect(gteOne({ properties: { id: "13005" } })).toBe(true);
+    expect(gteOne({ properties: { id: "13001" } })).toBe(false);
     expect(gteOne({ properties: {} })).toBe(false);
 
-    const lteOne = createTurnoutFilterPredicate({ enabled: true, operator: "lte", threshold: 1.0 });
-    expect(lteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.85 } } })).toBe(true);
-    expect(lteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.0 } } })).toBe(true);
-    expect(lteOne({ properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.05 } } })).toBe(false);
+    const lteOne = createTurnoutFilterPredicate({ enabled: true, operator: "lte", threshold: 1.0 }, sampleResults);
+    expect(lteOne({ properties: { id: "13001" } })).toBe(true);
+    expect(lteOne({ properties: { id: "13003" } })).toBe(true);
+    expect(lteOne({ properties: { id: "13005" } })).toBe(false);
   });
 
-  it("computes min, max, matchCount, and totalCount accurately", () => {
-    const statsAll = getTurnoutSameDayStats(sampleResults, { enabled: false, operator: "gte", threshold: 1.0 }, true);
-    expect(statsAll.min).toBeCloseTo(0.78, 2);
-    expect(statsAll.max).toBeCloseTo(1.32, 2);
-    expect(statsAll.totalCount).toBe(3);
-    expect(statsAll.matchCount).toBe(3);
+  it("computes bounds once and counts matches without re-sorting", () => {
+    const bounds = getTurnoutSameDayBounds(sampleResults, true);
+    expect(bounds.min).toBeCloseTo(0.78, 2);
+    expect(bounds.max).toBeCloseTo(1.32, 2);
+    expect(bounds.values).toHaveLength(3);
 
-    const statsAboveOne = getTurnoutSameDayStats(sampleResults, { enabled: true, operator: "gte", threshold: 1.0 }, true);
-    expect(statsAboveOne.matchCount).toBe(2);
-    expect(statsAboveOne.totalCount).toBe(3);
+    expect(countTurnoutSameDayMatches(bounds, { enabled: false, operator: "gte", threshold: 1.0 }).matchCount).toBe(3);
+    expect(countTurnoutSameDayMatches(bounds, { enabled: true, operator: "gte", threshold: 1.0 }).matchCount).toBe(2);
+    expect(countTurnoutSameDayMatches(bounds, { enabled: true, operator: "lte", threshold: 0.9 }).matchCount).toBe(1);
 
-    const statsBelowNinety = getTurnoutSameDayStats(sampleResults, { enabled: true, operator: "lte", threshold: 0.9 }, true);
-    expect(statsBelowNinety.matchCount).toBe(1);
-    expect(statsBelowNinety.totalCount).toBe(3);
+    const stats = getTurnoutSameDayStats(sampleResults, { enabled: true, operator: "gte", threshold: 1.0 }, true);
+    expect(stats).toEqual({ min: bounds.min, max: bounds.max, matchCount: 2, totalCount: 3 });
   });
 });

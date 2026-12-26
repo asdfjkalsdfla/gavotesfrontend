@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { createContext, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Deck, type DeckProps, type DirectionalLight, type LightingEffect, type PickingInfo, type View } from "@deck.gl/core";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
@@ -9,6 +9,7 @@ import type { ControlPosition, IControl, Map as MapLibreMap } from "maplibre-gl"
 import { ElectionDataContext } from "@/context/ElectionDataProvider";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import VotesMap from "./index";
+import { BUBBLE_BASE_LAYER_ID, BUBBLE_SCATTER_LAYER_ID, CHOROPLETH_LAYER_ID, SELECTION_HIGHLIGHT_LAYER_ID } from "./layerUtils";
 import { MapPreferenceContext, MapsPreferenceContextProvider, type ITurnoutFilter } from "./PreferenceContext";
 import type { GeoJSONFeatureCollection } from "./types";
 
@@ -29,8 +30,10 @@ vi.mock("@tanstack/react-router", () => ({
 
 interface FakeMapContextValue {
   map: MapLibreMap;
+  mapRef: { getMap: () => MapLibreMap };
   controls: IControl[];
   listeners: Map<string, Set<(...args: unknown[]) => void>>;
+  triggerMove?: (viewState: { zoom: number; pitch?: number }) => void;
 }
 
 const FakeMapContext = createContext<FakeMapContextValue | null>(null);
@@ -81,7 +84,7 @@ function createFakeMapLibreMap(container: HTMLDivElement, canvas: HTMLCanvasElem
     }),
   } as unknown as MapLibreMap;
 
-  return { map, controls, listeners };
+  return { map, mapRef: { getMap: () => map }, controls, listeners };
 }
 
 vi.mock("react-map-gl/maplibre", () => ({
@@ -89,9 +92,11 @@ vi.mock("react-map-gl/maplibre", () => ({
     {
       children,
       onLoad,
+      onMove,
     }: {
       children?: React.ReactNode;
       onLoad?: (e: { target: MapLibreMap }) => void;
+      onMove?: (e: { viewState: { zoom: number; pitch?: number } }) => void;
     },
     ref: React.Ref<unknown>,
   ) {
@@ -99,11 +104,14 @@ vi.mock("react-map-gl/maplibre", () => ({
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const onLoadRef = useRef(onLoad);
     onLoadRef.current = onLoad;
+    const onMoveRef = useRef(onMove);
+    onMoveRef.current = onMove;
     const [host, setHost] = useState<FakeMapContextValue | null>(null);
 
     useEffect(() => {
       if (!containerRef.current || !canvasRef.current) return;
       const created = createFakeMapLibreMap(containerRef.current, canvasRef.current);
+      created.triggerMove = (viewState) => onMoveRef.current?.({ viewState });
       mapHostState.latest = created;
       setHost(created);
       onLoadRef.current?.({ target: created.map });
@@ -118,23 +126,11 @@ vi.mock("react-map-gl/maplibre", () => ({
       </div>
     );
   }),
-  useControl: <T extends IControl>(onCreate: () => T): T => {
+  useMap: () => {
     const ctx = useContext(FakeMapContext);
-    const controlRef = useRef<T | null>(null);
-    if (!controlRef.current) {
-      controlRef.current = onCreate();
-    }
-    useEffect(() => {
-      const control = controlRef.current;
-      if (!ctx || !control) return;
-      ctx.map.addControl(control);
-      return () => {
-        if (ctx.map.hasControl(control)) {
-          ctx.map.removeControl(control);
-        }
-      };
-    }, [ctx]);
-    return controlRef.current;
+    return {
+      current: ctx?.mapRef,
+    };
   },
 }));
 
@@ -233,10 +229,11 @@ function renderVotesMap(props: Partial<React.ComponentProps<typeof VotesMap>> = 
   );
 }
 
-describe("VotesMap MapLibre + deck.gl v10 integration", () => {
+describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
   beforeEach(() => {
     mapHostState.latest = null;
-    // Prevent real GPU device creation in jsdom while keeping Deck, MapLibreOverlay, layers, and effects real.
+    // Prevent real GPU device creation in jsdom while keeping Deck, MapLibreOverlay,
+    // the @deck.gl/react Fiber renderer, JSX layers, and effects real.
     vi.spyOn(Deck.prototype as unknown as { _createDevice: () => Promise<never> }, "_createDevice").mockReturnValue(new Promise(() => {}));
   });
 
@@ -244,20 +241,20 @@ describe("VotesMap MapLibre + deck.gl v10 integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("mounts a real MapLibreOverlay on a MapLibre canvas with WebGPU/WebGL2 fallback and 3D shadows", () => {
+  it("mounts a real MapLibreOverlay on a MapLibre canvas with WebGPU/WebGL2 fallback and 3D shadows", async () => {
     renderVotesMap({}, { elevationApproach: "absenteeTurnoutSameDay" });
 
-    expect(mapHostState.latest).not.toBeNull();
-    expect(mapHostState.latest!.controls).toHaveLength(1);
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
     const overlay = mapHostState.latest!.controls[0];
     expect(overlay).toBeInstanceOf(MapLibreOverlay);
 
-    // Overlaid deck container should be inserted immediately after the MapLibre canvas
     const mapEl = screen.getByTestId("mock-maplibre-map");
     const canvas = mapEl.querySelector("canvas.maplibregl-canvas");
     expect(canvas?.nextElementSibling?.hasAttribute("data-deck-overlaid")).toBe(true);
 
-    // Real Deck instance should receive WebGPU + automatic WebGL2 fallback and the maplibre view
     const deck = getOverlayDeck(overlay);
     const deckProps = deck.props as DeckProps<View | View[]>;
     expect(deckProps.deviceProps?.type).toBe("best-available");
@@ -265,58 +262,138 @@ describe("VotesMap MapLibre + deck.gl v10 integration", () => {
     const views = Array.isArray(deckProps.views) ? deckProps.views : [deckProps.views];
     expect(views[0]?.id).toBe("maplibre");
 
-    // 3D mode enables LightingEffect with subtle shadows on the key DirectionalLight
-    const effects = deckProps.effects ?? [];
-    expect(effects).toHaveLength(1);
-    const lighting = effects[0] as LightingEffect;
+    await waitFor(() => {
+      expect(deck.props.effects).toHaveLength(1);
+    });
+    const lighting = deck.props.effects[0] as LightingEffect;
     const keyLight = lighting.props.dirLight as DirectionalLight;
     expect(keyLight.castShadows).toBe(true);
     expect(lighting.shadowColor[3]).toBeGreaterThan(0);
     expect(lighting.shadowColor[3]).toBeLessThan(0.5);
   });
 
-  it("passes GeoJSON layers, non-shadow-casting selection highlight, and working tooltips to Deck", () => {
+  it("reuses static GeoJSON reference with stable IDs and renders React JSX tooltips via locationResults lookup", async () => {
     const updateActiveHover = vi.fn();
     renderVotesMap({ activeSelection: "13121", updateActiveHover }, { elevationApproach: "absenteeTurnoutSameDay" });
 
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
     const deck = getOverlayDeck(mapHostState.latest!.controls[0]);
-    const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { shadowEnabled?: boolean } }>;
-    expect(layers).toHaveLength(2);
-    expect(layers[0].id).toContain("geojson_");
-    expect(layers[1].id).toBe("selection_highlight_13121_3d");
-    expect(layers[1].props.shadowEnabled).toBe(false);
+    await waitFor(() => {
+      const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { data?: unknown; shadowEnabled?: boolean } }>;
+      expect(layers).toHaveLength(2);
+      expect(layers[0].id).toBe(CHOROPLETH_LAYER_ID);
+      // GeoJSON is passed directly by reference without cloning on election updates
+      expect(layers[0].props.data).toBe(SAMPLE_GEOJSON);
+      expect(layers[1].id).toBe(SELECTION_HIGHLIGHT_LAYER_ID);
+      expect(layers[1].props.shadowEnabled).toBe(false);
+    });
 
-    // Tooltip callback formats hovered feature and notifies active hover handler
-    const tooltip = deck.props.getTooltip?.({
-      object: {
-        ...SAMPLE_GEOJSON.features[0],
-        properties: {
-          ...SAMPLE_GEOJSON.features[0].properties,
-          electionResultsCurrent: { perDemocratic: 0.728 },
-          absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 },
-        },
-      },
-    } as PickingInfo);
+    // Tooltip resolves metrics from locationResults even when GeoJSON feature properties have only static fields
+    let tooltip: ReturnType<NonNullable<DeckProps["getTooltip"]>>;
+    act(() => {
+      tooltip = deck.props.getTooltip?.({
+        object: SAMPLE_GEOJSON.features[0],
+      } as PickingInfo);
+    });
 
-    expect(tooltip && typeof tooltip === "object" && "html" in tooltip ? tooltip.html : "").toContain("Fulton");
+    expect(tooltip && typeof tooltip === "object" && "element" in tooltip && tooltip.element instanceof HTMLElement).toBe(true);
+    const tooltipEl = (tooltip as { element: HTMLElement; style?: Partial<CSSStyleDeclaration> }).element;
+    expect((tooltip as { style?: Partial<CSSStyleDeclaration> }).style?.backgroundColor).toBe("transparent");
+    await waitFor(() => {
+      expect(tooltipEl.textContent).toContain("Fulton");
+      expect(tooltipEl.textContent).toContain("Color: D 72.8%");
+      expect(tooltipEl.textContent).toContain("Height: 1.15×");
+    });
     expect(updateActiveHover).toHaveBeenCalledWith("13121");
   });
 
-  it("disables 3D lighting effects when toggling to 2D flat perspective", () => {
+  it("updates GPU elevationScale when changing 3D height multiplier while keeping layer ID stable", async () => {
     renderVotesMap({}, { elevationApproach: "absenteeTurnoutSameDay" });
 
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
     const deck = getOverlayDeck(mapHostState.latest!.controls[0]);
-    expect(deck.props.effects).toHaveLength(1);
+    await waitFor(() => {
+      const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { elevationScale?: number } }>;
+      expect(layers[0]?.id).toBe(CHOROPLETH_LAYER_ID);
+      expect(layers[0]?.props.elevationScale).toBe(1);
+    });
+
+    fireEvent.click(screen.getByText("1.5×"));
+
+    await waitFor(() => {
+      const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { elevationScale?: number } }>;
+      expect(layers[0]?.id).toBe(CHOROPLETH_LAYER_ID);
+      expect(layers[0]?.props.elevationScale).toBe(1.5);
+    });
+  });
+
+  it("reconciles bubble metric layers (GeoJsonLayer + ScatterplotLayer) declaratively", async () => {
+    renderVotesMap({}, { colorApproach: "voteMargin", elevationApproach: "none" });
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
+    const deck = getOverlayDeck(mapHostState.latest!.controls[0]);
+    await waitFor(() => {
+      const layers = (deck.props.layers ?? []) as Array<{ id: string }>;
+      expect(layers).toHaveLength(2);
+      expect(layers[0].id).toBe(BUBBLE_BASE_LAYER_ID);
+      expect(layers[1].id).toBe(BUBBLE_SCATTER_LAYER_ID);
+    });
+  });
+
+  it("removes 3D lighting effects when toggling to 2D flat perspective and only notifies level changes on threshold crossing", async () => {
+    const updateIsCountyLevel = vi.fn();
+    renderVotesMap({ updateIsCountyLevel }, { elevationApproach: "absenteeTurnoutSameDay" });
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
+    // Repeated move frames within county zoom range only notify once instead of every frame
+    act(() => {
+      mapHostState.latest!.triggerMove?.({ zoom: 6.8, pitch: 42 });
+      mapHostState.latest!.triggerMove?.({ zoom: 7.0, pitch: 42 });
+      mapHostState.latest!.triggerMove?.({ zoom: 7.2, pitch: 42 });
+    });
+    expect(updateIsCountyLevel).toHaveBeenCalledTimes(1);
+    expect(updateIsCountyLevel).toHaveBeenLastCalledWith(true);
+
+    // Crossing above TRANSITION_ZOOM (8) triggers one transition to precinct level
+    act(() => {
+      mapHostState.latest!.triggerMove?.({ zoom: 8.5, pitch: 42 });
+      mapHostState.latest!.triggerMove?.({ zoom: 9.0, pitch: 42 });
+    });
+    expect(updateIsCountyLevel).toHaveBeenCalledTimes(2);
+    expect(updateIsCountyLevel).toHaveBeenLastCalledWith(false);
+
+    const deck = getOverlayDeck(mapHostState.latest!.controls[0]);
+    await waitFor(() => {
+      expect(deck.props.effects).toHaveLength(1);
+    });
 
     fireEvent.click(screen.getByText("3D Perspective"));
 
     expect(screen.getByText("2D Flat")).toBeDefined();
-    expect(deck.props.effects).toEqual([]);
+    await waitFor(() => {
+      expect(deck.props.effects).toEqual([]);
+    });
   });
 
-  it("cleans up overlay DOM, MapLibre listeners, and Deck resources on unmount", () => {
+  it("cleans up overlay DOM, MapLibre listeners, and Deck resources on unmount", async () => {
     const finalizeSpy = vi.spyOn(Deck.prototype, "finalize");
     const { unmount } = renderVotesMap();
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
 
     const host = mapHostState.latest!;
     expect(host.listeners.get("render")?.size).toBe(1);

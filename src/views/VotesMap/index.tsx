@@ -1,10 +1,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useState, useMemo } from "react";
-import { Map, useControl } from "react-map-gl/maplibre";
+import { useState } from "react";
+import { Map, useMap } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { LightingEffect, AmbientLight, DirectionalLight, type PickingInfo } from "@deck.gl/core";
-import { MapLibreOverlay, type MapLibreOverlayProps } from "@deck.gl/maplibre";
+import type { PickingInfo } from "@deck.gl/core";
+import { DeckGL, type MapLibreDeckGLProps } from "@deck.gl/react/maplibre";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import { useGeoJSON, getGeoJSONFile } from "@/hooks/useGeoJSON";
 import { DEFAULT_COLOR_APPROACH, DEFAULT_ELEVATION_APPROACH } from "@/config/defaults";
@@ -12,37 +12,28 @@ import { useMapPreference, type ITurnoutFilter } from "./PreferenceContext";
 import MapScale from "./MapScale";
 import { MapControlsToolbar } from "./MapControlsToolbar";
 import { MapLoadingOverlay } from "./MapLoadingOverlay";
+import { CartographicLightingEffect, ChoroplethGeoLayer, ElectionBubbleLayers, SelectionHighlightLayer } from "./MapLayers";
+import { MapTooltip, TOOLTIP_CONTAINER_STYLE } from "./MapTooltip";
 import { useMapCamera } from "./useMapCamera";
-import { createElevationFunction, createColorFunction, processGeoJSONData, extractSimpleData, getTurnoutSameDayStats } from "./mapUtils";
-import { createMapLayers, shouldUseScatterPlot } from "./layerUtils";
-import { createMapTooltip } from "./tooltipUtils";
-import type { GeoJSONFeature, GeoJSONFeatureCollection } from "./types";
+import { countTurnoutSameDayMatches, createColorFunction, createElevationFunction, extractSimpleData, getTurnoutSameDayBounds } from "./mapUtils";
+import { shouldUseScatterPlot } from "./layerUtils";
+import { extractTooltipData } from "./tooltipUtils";
+import type { GeoJSONFeature } from "./types";
 
 setWorkerUrl(workerUrl);
 
-// Calibrated cartographic lighting: overhead-angled key light keeps horizontal top caps
-// bright and true to legend colors while vertical side walls and subtle shadows add 3D depth
-const ambientLight = new AmbientLight({ color: [255, 255, 255], intensity: 0.56 });
-const dirLight = new DirectionalLight({
-  color: [255, 253, 250],
-  intensity: 0.88,
-  direction: [-0.25, -0.35, -1.0],
-  castShadows: true,
-});
-const fillLight = new DirectionalLight({ color: [238, 242, 248], intensity: 0.28, direction: [0.6, 0.5, -0.3] });
-const lightingEffect = new LightingEffect({ ambientLight, dirLight, fillLight });
-// Subtle cool-slate shadow tint (normalized RGBA) so shadows add depth without muddying legend colors
-lightingEffect.shadowColor = [0.06, 0.09, 0.16, 0.28];
-
 // Opt into WebGPU when supported by the browser, falling back automatically to WebGL2
-const DECK_DEVICE_PROPS: MapLibreOverlayProps["deviceProps"] = {
+const DECK_DEVICE_PROPS: MapLibreDeckGLProps["deviceProps"] = {
   type: "best-available",
 };
 
-function DeckGLOverlay(props: MapLibreOverlayProps) {
-  const overlay = useControl(() => new MapLibreOverlay(props));
-  overlay.setProps(props);
-  return null;
+function MapLibreDeckOverlay({ children, ...props }: Omit<MapLibreDeckGLProps, "map">) {
+  const { current: map } = useMap();
+  return (
+    <DeckGL map={map} {...props}>
+      {children}
+    </DeckGL>
+  );
 }
 
 interface VotesMapProps {
@@ -53,7 +44,7 @@ interface VotesMapProps {
   isCountyLevel?: boolean;
   countyFilter?: string | null;
   updateIsCountyLevel: (isCounty: boolean) => void;
-  initialZoom: number;
+  initialZoom?: number;
   userHasSetLevel: boolean;
 }
 
@@ -65,7 +56,6 @@ export default function VotesMap({
   isCountyLevel = false,
   countyFilter,
   updateIsCountyLevel,
-  initialZoom,
   userHasSetLevel,
 }: VotesMapProps) {
   const { locationResults } = useElectionData();
@@ -84,7 +74,7 @@ export default function VotesMap({
   const [heightScaleMultiplier, setHeightScaleMultiplier] = useState(1);
 
   const geoJSONFile = getGeoJSONFile(countyFilter, isCountyLevel);
-  const { data: dataGeoJSONBase, isLoading: isLoadingGeoJSON, error: geoJSONError } = useGeoJSON(geoJSONFile);
+  const { data: dataGeoJSON, isLoading: isLoadingGeoJSON, error: geoJSONError } = useGeoJSON(geoJSONFile);
 
   const { mapRef, initialViewState, is3DMode, isMapLoaded, hasShownMap, togglePerspective, rotateCamera, resetCameraView, onMapLoad, updateZoomLevel } =
     useMapCamera({
@@ -92,74 +82,47 @@ export default function VotesMap({
       elevationApproach,
       colorApproach,
       updateColorApproach,
-      initialZoom,
       userHasSetLevel,
       updateIsCountyLevel,
       isLoadingGeoJSON,
     });
 
-  const dataGeoJSON = useMemo(() => {
-    if (!dataGeoJSONBase || !locationResults) return undefined;
-    return processGeoJSONData(dataGeoJSONBase as GeoJSONFeatureCollection, locationResults) ?? undefined;
-  }, [dataGeoJSONBase, locationResults]);
+  // Derived from static GeoJSON only (no cloning when election results change)
+  const dataPropsOnly = extractSimpleData(dataGeoJSON);
 
-  const dataPropsOnly = useMemo(() => {
-    if (!dataGeoJSON) return [];
-    return extractSimpleData(dataGeoJSON);
-  }, [dataGeoJSON]);
+  const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(elevationApproach, isCountyLevel, locationResults);
+  const { colorFunction, scaleToColorFunction, scaleMin, scaleMax } = createColorFunction(colorApproach, isCountyLevel, locationResults);
 
-  const { elevationFunction, elevationMin, elevationMax } = useMemo(
-    () => createElevationFunction(elevationApproach, isCountyLevel, locationResults, heightScaleMultiplier),
-    [elevationApproach, isCountyLevel, locationResults, heightScaleMultiplier],
-  );
+  // Split quantile bounds from match counting so dragging the turnout slider never re-sorts
+  const turnoutBounds = getTurnoutSameDayBounds(locationResults, isCountyLevel);
+  const turnoutStats = countTurnoutSameDayMatches(turnoutBounds, turnoutFilter);
 
-  const { colorFunction, scaleToColorFunction, scaleMin, scaleMax } = useMemo(
-    () => createColorFunction(colorApproach, isCountyLevel, locationResults),
-    [colorApproach, isCountyLevel, locationResults],
-  );
+  const getTooltip: MapLibreDeckGLProps["getTooltip"] = (info: PickingInfo<GeoJSONFeature>) => {
+    if (!info.object) {
+      updateActiveHover(null);
+      return null;
+    }
 
-  const turnoutStats = useMemo(() => getTurnoutSameDayStats(locationResults, turnoutFilter, isCountyLevel), [locationResults, turnoutFilter, isCountyLevel]);
-
-  const layers = useMemo(() => {
-    if (!dataGeoJSON) return [];
-    return createMapLayers({
-      colorApproach,
-      elevationApproach,
-      dataGeoJSON,
-      dataPropsOnly,
-      updateActiveSelection,
-      elevationFunction,
-      colorFunction,
-      isCountyLevel,
-      is3DMode,
-      activeSelection,
-      turnoutFilter,
-    });
-  }, [
-    colorApproach,
-    elevationApproach,
-    dataGeoJSON,
-    dataPropsOnly,
-    updateActiveSelection,
-    elevationFunction,
-    colorFunction,
-    isCountyLevel,
-    is3DMode,
-    activeSelection,
-    turnoutFilter,
-  ]);
-
-  const effects = useMemo(() => {
-    return is3DMode && elevationApproach !== "none" ? [lightingEffect] : [];
-  }, [is3DMode, elevationApproach]);
-
-  const getTooltip = (info: PickingInfo<GeoJSONFeature>) =>
-    createMapTooltip({
+    const data = extractTooltipData({
       object: info.object,
       colorApproach,
       elevationApproach,
-      updateActiveHover,
+      locationResults,
     });
+
+    if (data?.featureId) {
+      updateActiveHover(data.featureId);
+    }
+
+    if (!data || (!data.colorText && !data.elevationText)) {
+      return null;
+    }
+
+    return {
+      element: <MapTooltip key={data.featureId ?? data.name} data={data} />,
+      style: TOOLTIP_CONTAINER_STYLE,
+    };
+  };
 
   if (geoJSONError) {
     const errorMessage = geoJSONError instanceof Error ? geoJSONError.message : String(geoJSONError);
@@ -196,7 +159,44 @@ export default function VotesMap({
           onLoad={(e) => onMapLoad({ target: e.target as never })}
           onMove={(e) => updateZoomLevel(e.viewState)}
         >
-          <DeckGLOverlay deviceProps={DECK_DEVICE_PROPS} layers={layers} effects={effects} getTooltip={getTooltip} />
+          <MapLibreDeckOverlay deviceProps={DECK_DEVICE_PROPS} getTooltip={getTooltip}>
+            {is3DMode && elevationApproach !== "none" && <CartographicLightingEffect />}
+            {dataGeoJSON &&
+              (isScatterPlot ? (
+                <ElectionBubbleLayers
+                  colorApproach={colorApproach}
+                  dataGeoJSON={dataGeoJSON}
+                  dataPropsOnly={dataPropsOnly}
+                  updateActiveSelection={updateActiveSelection}
+                  colorFunction={colorFunction}
+                  isCountyLevel={isCountyLevel}
+                  turnoutFilter={turnoutFilter}
+                />
+              ) : (
+                <>
+                  <ChoroplethGeoLayer
+                    elevationApproach={elevationApproach}
+                    colorApproach={colorApproach}
+                    dataGeoJSON={dataGeoJSON}
+                    updateActiveSelection={updateActiveSelection}
+                    elevationFunction={elevationFunction}
+                    colorFunction={colorFunction}
+                    elevationScale={heightScaleMultiplier}
+                    isCountyLevel={isCountyLevel}
+                    is3DMode={is3DMode}
+                    turnoutFilter={turnoutFilter}
+                  />
+                  <SelectionHighlightLayer
+                    dataGeoJSON={dataGeoJSON}
+                    activeSelection={activeSelection}
+                    elevationFunction={elevationFunction}
+                    elevationApproach={elevationApproach}
+                    elevationScale={heightScaleMultiplier}
+                    is3DMode={is3DMode}
+                  />
+                </>
+              ))}
+          </MapLibreDeckOverlay>
         </Map>
         {(scaleToColorFunction || isScatterPlot || (is3DMode && !isScatterPlot && elevationApproach !== "none") || turnoutFilter?.enabled) && (
           <MapScale

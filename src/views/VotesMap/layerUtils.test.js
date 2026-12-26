@@ -1,5 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { shouldUseScatterPlot, createScatterPlotLayer, createStandardGeoLayer, createMapLayers } from "./layerUtils";
+import {
+  BUBBLE_BASE_LAYER_ID,
+  BUBBLE_SCATTER_LAYER_ID,
+  CHOROPLETH_LAYER_ID,
+  SELECTION_HIGHLIGHT_LAYER_ID,
+  getElectionResultGeoLayerProps,
+  getScatterPlotLayerProps,
+  getSelectionHighlightLayerProps,
+  getStandardGeoLayerProps,
+  shouldUseScatterPlot,
+} from "./layerUtils";
+import { createTurnoutFilterPredicate } from "./mapUtils";
 
 describe("layerUtils - shouldUseScatterPlot", () => {
   it("identifies scatter plot approaches correctly", () => {
@@ -19,223 +30,201 @@ describe("layerUtils - shouldUseScatterPlot", () => {
   });
 });
 
-describe("layerUtils - createScatterPlotLayer (Vote Margin & Shift)", () => {
-  const sampleData = [
-    {
-      id: "13121",
-      county: "Fulton",
-      centroid: [-84.4, 33.7],
-      electionResultsCurrent: { marginDemocratic: 140000 },
-    },
-    {
-      id: "13057",
-      county: "Cherokee",
-      centroid: [-84.5, 34.2],
-      electionResultsCurrent: { marginDemocratic: -45000 },
-    },
-    {
-      id: "13001",
-      county: "Appling",
-      centroid: [-82.3, 31.7],
-      electionResultsCurrent: { marginDemocratic: 0 },
-    },
+describe("layerUtils - getScatterPlotLayerProps (Vote Margin & Shift)", () => {
+  const sampleStaticProps = [
+    { id: "13121", county: "Fulton", centroid: [-84.4, 33.7] },
+    { id: "13057", county: "Cherokee", centroid: [-84.5, 34.2] },
+    { id: "13001", county: "Appling", centroid: [-82.3, 31.7] },
   ];
 
-  it("calculates radius proportional to sqrt of vote margin", () => {
-    const layer = createScatterPlotLayer({
+  const locationResults = new Map([
+    ["13121", { id: "13121", electionResultsCurrent: { marginDemocratic: 140000 } }],
+    ["13057", { id: "13057", electionResultsCurrent: { marginDemocratic: -45000 } }],
+    ["13001", { id: "13001", electionResultsCurrent: { marginDemocratic: 0 } }],
+  ]);
+
+  it("calculates radius proportional to sqrt of vote margin via locationResults lookup", () => {
+    const props = getScatterPlotLayerProps({
       colorApproach: "voteMargin",
-      dataPropsOnly: sampleData,
+      dataPropsOnly: sampleStaticProps,
+      locationResults,
       isCountyLevel: true,
     });
 
-    const fulton = sampleData[0];
-    const cherokee = sampleData[1];
-    const appling = sampleData[2];
+    expect(props.id).toBe(BUBBLE_SCATTER_LAYER_ID);
 
-    const radiusFulton = layer.props.getRadius(fulton);
-    const radiusCherokee = layer.props.getRadius(cherokee);
-    const radiusAppling = layer.props.getRadius(appling);
+    const radiusFulton = props.getRadius(sampleStaticProps[0]);
+    const radiusCherokee = props.getRadius(sampleStaticProps[1]);
+    const radiusAppling = props.getRadius(sampleStaticProps[2]);
 
     expect(radiusFulton).toBeGreaterThan(radiusCherokee);
     expect(radiusCherokee).toBeGreaterThan(radiusAppling);
     expect(radiusAppling).toBe(0);
 
-    // Sqrt proportionality check: sqrt(140000) * 4 vs sqrt(45000) * 4
     expect(radiusFulton).toBeCloseTo(Math.sqrt(140000) * 4, 1);
     expect(radiusCherokee).toBeCloseTo(Math.sqrt(45000) * 4, 1);
   });
 
   it("assigns blue for positive Democratic margins and red for negative Republican margins", () => {
-    const layer = createScatterPlotLayer({
+    const props = getScatterPlotLayerProps({
       colorApproach: "voteMargin",
-      dataPropsOnly: sampleData,
+      dataPropsOnly: sampleStaticProps,
+      locationResults,
       isCountyLevel: true,
       circleOpacity: 128,
     });
 
-    const fulton = sampleData[0]; // D+ 140000
-    const cherokee = sampleData[1]; // R+ 45000 (marginDemocratic: -45000)
-
-    const colorFulton = layer.props.getFillColor(fulton);
-    const colorCherokee = layer.props.getFillColor(cherokee);
-
-    // Democratic blue: [17, 62, 103, 128]
-    expect(colorFulton).toEqual([17, 62, 103, 128]);
-
-    // Republican red: [170, 57, 57, 128]
-    expect(colorCherokee).toEqual([170, 57, 57, 128]);
+    expect(props.getFillColor(sampleStaticProps[0])).toEqual([17, 62, 103, 128]);
+    expect(props.getFillColor(sampleStaticProps[1])).toEqual([170, 57, 57, 128]);
   });
 
-  it("handles voteShift comparison attributes properly", () => {
-    const shiftData = [
-      {
-        id: "13121",
-        centroid: [-84.4, 33.7],
-        electionResultsComparison: { voteShiftDemocratic: 12500 },
-      },
-      {
-        id: "13057",
-        centroid: [-84.5, 34.2],
-        electionResultsComparison: { voteShiftDemocratic: -3200 },
-      },
-    ];
+  it("handles voteShift comparison attributes and keeps a stable layer ID", () => {
+    const shiftResults = new Map([
+      ["13121", { id: "13121", electionResultsComparison: { voteShiftDemocratic: 12500 } }],
+      ["13057", { id: "13057", electionResultsComparison: { voteShiftDemocratic: -3200 } }],
+    ]);
 
-    const layer = createScatterPlotLayer({
+    const props = getScatterPlotLayerProps({
       colorApproach: "voteShift",
-      dataPropsOnly: shiftData,
+      dataPropsOnly: sampleStaticProps.slice(0, 2),
+      locationResults: shiftResults,
       isCountyLevel: true,
     });
 
-    expect(layer.props.getRadius(shiftData[0])).toBeCloseTo(Math.sqrt(12500) * 4 * 2, 1);
-    expect(layer.props.getFillColor(shiftData[0])[0]).toBe(17); // Blue
-    expect(layer.props.getFillColor(shiftData[1])[0]).toBe(170); // Red
+    expect(props.id).toBe(BUBBLE_SCATTER_LAYER_ID);
+    expect(props.getRadius(sampleStaticProps[0])).toBeCloseTo(Math.sqrt(12500) * 4 * 2, 1);
+    expect(props.getFillColor(sampleStaticProps[0])[0]).toBe(17);
+    expect(props.getFillColor(sampleStaticProps[1])[0]).toBe(170);
   });
 });
 
-describe("layerUtils - createStandardGeoLayer (3D vs 2D modes)", () => {
-  it("configures 3D extrusion, wireframe, lighting material, and dark rim borders when is3DMode is true", () => {
-    const layer = createStandardGeoLayer({
+describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU elevationScale)", () => {
+  const emptyGeoJSON = { type: "FeatureCollection", features: [] };
+
+  it("configures 3D extrusion, wireframe, lighting material, GPU elevationScale, and stable ID", () => {
+    const props = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
       colorApproach: "voteShare",
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
+      dataGeoJSON: emptyGeoJSON,
+      updateActiveSelection: () => {},
+      elevationFunction: () => 1000,
+      colorFunction: () => [180, 40, 42],
+      elevationScale: 1.5,
+      is3DMode: true,
+    });
+
+    expect(props.id).toBe(CHOROPLETH_LAYER_ID);
+    expect(props.extruded).toBe(true);
+    expect(props.wireframe).toBe(true);
+    expect(props.elevationScale).toBe(1.5);
+    expect(props.opacity).toBe(1);
+    expect(props.material).not.toBe(false);
+    expect(props.material.ambient).toBe(0.56);
+    expect(props.material.diffuse).toBe(0.62);
+    expect(props.getLineColor).toEqual([20, 25, 35, 220]);
+    expect(props.lineWidthMinPixels).toBe(1.5);
+  });
+
+  it("keeps the same stable ID when switching metrics or toggling to 2D flat mode so transitions work", () => {
+    const props3D = getStandardGeoLayerProps({
+      elevationApproach: "absenteeTurnoutSameDay",
+      colorApproach: "voteShare",
+      dataGeoJSON: emptyGeoJSON,
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
       colorFunction: () => [180, 40, 42],
       is3DMode: true,
     });
 
-    expect(layer.props.extruded).toBe(true);
-    expect(layer.props.wireframe).toBe(true);
-    expect(layer.props.opacity).toBe(1);
-    expect(layer.props.material).not.toBeNull();
-    expect(layer.props.material.ambient).toBe(0.56);
-    expect(layer.props.material.diffuse).toBe(0.62);
-    expect(layer.props.getLineColor).toEqual([20, 25, 35, 220]);
-    expect(layer.props.lineWidthMinPixels).toBe(1.5);
-  });
-
-  it("flattens layer, disables extrusion/material, and adjusts opacity when in 2D flat mode", () => {
-    const layer = createStandardGeoLayer({
+    const props2D = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
-      colorApproach: "absenteeTurnoutSameDay",
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
+      colorApproach: "blackPer",
+      dataGeoJSON: emptyGeoJSON,
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
       colorFunction: () => [100, 200, 100],
       is3DMode: false,
     });
 
-    expect(layer.props.extruded).toBe(false);
-    expect(layer.props.wireframe).toBe(false);
-    expect(layer.props.opacity).toBe(0.65);
-    expect(layer.props.material).toBe(false);
-    expect(layer.props.getElevation).toBe(0);
-  });
-});
-
-describe("layerUtils - createMapLayers", () => {
-  it("creates two layers (base geo layer and scatter layer) when scatter plot approach is used", () => {
-    const layers = createMapLayers({
-      colorApproach: "voteMargin",
-      elevationApproach: "none",
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
-      dataPropsOnly: [],
-      updateActiveSelection: () => {},
-      elevationFunction: null,
-      colorFunction: null,
-      isCountyLevel: true,
-    });
-
-    expect(layers.length).toBe(2);
-    expect(layers[0].id).toContain("geojson_voteMargin");
-    expect(layers[1].id).toContain("scatter_voteMargin");
-  });
-
-  it("creates one standard layer when continuous approach is used", () => {
-    const layers = createMapLayers({
-      colorApproach: "voteShare",
-      elevationApproach: "absenteeTurnoutSameDay",
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
-      dataPropsOnly: [],
-      updateActiveSelection: () => {},
-      elevationFunction: () => 1000,
-      colorFunction: () => [180, 40, 42],
-      isCountyLevel: true,
-      is3DMode: true,
-    });
-
-    expect(layers.length).toBe(1);
-    expect(layers[0].id).toContain("geojson_absenteeTurnoutSameDay_voteShare");
-  });
-
-  it("adds a selection highlight layer when activeSelection matches a feature", () => {
-    const layers = createMapLayers({
-      colorApproach: "voteShare",
-      elevationApproach: "absenteeTurnoutSameDay",
-      dataGeoJSON: {
-        type: "FeatureCollection",
-        features: [{ type: "Feature", properties: { id: "13121", CTYNAME: "Fulton" }, geometry: { type: "Polygon", coordinates: [] } }],
-      },
-      dataPropsOnly: [],
-      updateActiveSelection: () => {},
-      elevationFunction: () => 1000,
-      colorFunction: () => [180, 40, 42],
-      isCountyLevel: true,
-      is3DMode: true,
-      activeSelection: "13121",
-    });
-
-    expect(layers.length).toBe(2);
-    expect(layers[1].id).toContain("selection_highlight_13121");
-    expect(layers[1].props.shadowEnabled).toBe(false);
+    expect(props2D.id).toBe(props3D.id);
+    expect(props2D.extruded).toBe(false);
+    expect(props2D.wireframe).toBe(false);
+    expect(props2D.elevationScale).toBe(1);
+    expect(props2D.opacity).toBe(0.65);
+    expect(props2D.material).toBe(false);
+    expect(props2D.getElevation).toBe(0);
   });
 
   it("dims and flattens features that do not match the active turnoutFilter", () => {
-    const layers = createMapLayers({
-      colorApproach: "voteShare",
+    const locationResults = new Map([
+      ["13121", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 } }],
+      ["13001", { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.82 } }],
+    ]);
+    const filterPredicate = createTurnoutFilterPredicate({ enabled: true, operator: "gte", threshold: 1.0 }, locationResults);
+
+    const props = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
-      dataPropsOnly: [],
+      colorApproach: "voteShare",
+      dataGeoJSON: emptyGeoJSON,
+      locationResults,
       updateActiveSelection: () => {},
       elevationFunction: () => 5000,
       colorFunction: () => [180, 40, 42],
       isCountyLevel: true,
       is3DMode: true,
-      turnoutFilter: { enabled: true, operator: "gte", threshold: 1.0 },
+      filterPredicate,
+      filterKey: "gte_1",
     });
 
-    const standardLayer = layers[0];
-    const matchingFeature = {
-      properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15 } },
-    };
-    const nonMatchingFeature = {
-      properties: { absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 0.82 } },
+    const matchingFeature = { properties: { id: "13121" } };
+    const nonMatchingFeature = { properties: { id: "13001" } };
+
+    expect(props.getElevation(matchingFeature)).toBe(5000);
+    expect(props.getElevation(nonMatchingFeature)).toBe(0);
+    expect(props.getFillColor(matchingFeature)).toEqual([180, 40, 42]);
+    expect(props.getFillColor(nonMatchingFeature)).toEqual([210, 216, 224, 55]);
+  });
+});
+
+describe("layerUtils - bubble base and selection highlight props", () => {
+  it("creates bubble base layer props with stable ID", () => {
+    const props = getElectionResultGeoLayerProps({
+      dataGeoJSON: { type: "FeatureCollection", features: [] },
+      updateActiveSelection: () => {},
+      colorFunction: null,
+    });
+    expect(props.id).toBe(BUBBLE_BASE_LAYER_ID);
+    expect(props.pickable).toBe(true);
+  });
+
+  it("creates non-shadow-casting selection highlight props with matching elevationScale when selection matches", () => {
+    const dataGeoJSON = {
+      type: "FeatureCollection",
+      features: [{ type: "Feature", properties: { id: "13121", CTYNAME: "Fulton" }, geometry: { type: "Polygon", coordinates: [] } }],
     };
 
-    expect(standardLayer.props.getElevation(matchingFeature)).toBe(5000);
-    expect(standardLayer.props.getElevation(nonMatchingFeature)).toBe(0);
+    const props = getSelectionHighlightLayerProps({
+      dataGeoJSON,
+      activeSelection: "13121",
+      elevationFunction: () => 1000,
+      elevationApproach: "absenteeTurnoutSameDay",
+      elevationScale: 0.5,
+      is3DMode: true,
+    });
 
-    expect(standardLayer.props.getFillColor(matchingFeature)).toEqual([180, 40, 42]);
-    expect(standardLayer.props.getFillColor(nonMatchingFeature)).toEqual([210, 216, 224, 55]);
+    expect(props).not.toBeNull();
+    expect(props.id).toBe(SELECTION_HIGHLIGHT_LAYER_ID);
+    expect(props.shadowEnabled).toBe(false);
+    expect(props.elevationScale).toBe(0.5);
+    expect(props.getElevation(dataGeoJSON.features[0])).toBe(1080);
+
+    expect(
+      getSelectionHighlightLayerProps({
+        dataGeoJSON,
+        activeSelection: null,
+        elevationFunction: null,
+        elevationApproach: "none",
+      }),
+    ).toBeNull();
   });
 });
