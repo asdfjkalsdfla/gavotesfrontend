@@ -5,3 +5,12 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@tanstack/react-table@9.1.0"
   - "@tanstack/table-core@9.1.0"
+permissions:
+  "@tanstack/charts":
+    skills: [build-chart-interactions, compose-marks-and-views, configure-scales-guides-color, coordinate-charts-with-tanstack, debug-and-verify-charts, design-a-chart, design-responsive-charts, prepare-chart-data, ship-accessible-charts]
+  "@tanstack/react-router":
+    skills: [react-router, router-query]
+  "@tanstack/react-table":
+    skills: [getting-started, table-state]
+  "@tanstack/router-plugin":
+    skills: true
