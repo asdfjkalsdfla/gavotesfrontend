@@ -148,7 +148,7 @@ describe("layerUtils - createStandardGeoLayer (3D vs 2D modes)", () => {
     expect(layer.props.extruded).toBe(false);
     expect(layer.props.wireframe).toBe(false);
     expect(layer.props.opacity).toBe(0.65);
-    expect(layer.props.material).toBeNull();
+    expect(layer.props.material).toBe(false);
     expect(layer.props.getElevation).toBe(0);
   });
 });
@@ -207,6 +207,7 @@ describe("layerUtils - createMapLayers", () => {
 
     expect(layers.length).toBe(2);
     expect(layers[1].id).toContain("selection_highlight_13121");
+    expect(layers[1].props.shadowEnabled).toBe(false);
   });
 
   it("dims and flattens features that do not match the active turnoutFilter", () => {

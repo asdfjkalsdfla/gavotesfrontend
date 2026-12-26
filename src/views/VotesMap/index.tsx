@@ -3,8 +3,8 @@ import { useState, useMemo } from "react";
 import { Map, useControl } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { LightingEffect, AmbientLight, DirectionalLight } from "@deck.gl/core";
-import { MapboxOverlay, type MapboxOverlayProps } from "@deck.gl/mapbox";
+import { LightingEffect, AmbientLight, DirectionalLight, type PickingInfo } from "@deck.gl/core";
+import { MapLibreOverlay, type MapLibreOverlayProps } from "@deck.gl/maplibre";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import { useGeoJSON, getGeoJSONFile } from "@/hooks/useGeoJSON";
 import { DEFAULT_COLOR_APPROACH, DEFAULT_ELEVATION_APPROACH } from "@/config/defaults";
@@ -21,14 +21,26 @@ import type { GeoJSONFeature, GeoJSONFeatureCollection } from "./types";
 setWorkerUrl(workerUrl);
 
 // Calibrated cartographic lighting: overhead-angled key light keeps horizontal top caps
-// bright and true to legend colors while vertical side walls are cleanly shaded for 3D depth
+// bright and true to legend colors while vertical side walls and subtle shadows add 3D depth
 const ambientLight = new AmbientLight({ color: [255, 255, 255], intensity: 0.56 });
-const dirLight = new DirectionalLight({ color: [255, 253, 250], intensity: 0.88, direction: [-0.25, -0.35, -1.0] });
+const dirLight = new DirectionalLight({
+  color: [255, 253, 250],
+  intensity: 0.88,
+  direction: [-0.25, -0.35, -1.0],
+  castShadows: true,
+});
 const fillLight = new DirectionalLight({ color: [238, 242, 248], intensity: 0.28, direction: [0.6, 0.5, -0.3] });
 const lightingEffect = new LightingEffect({ ambientLight, dirLight, fillLight });
+// Subtle cool-slate shadow tint (normalized RGBA) so shadows add depth without muddying legend colors
+lightingEffect.shadowColor = [0.06, 0.09, 0.16, 0.28];
 
-function DeckGLOverlay(props: MapboxOverlayProps) {
-  const overlay = useControl(() => new MapboxOverlay(props));
+// Opt into WebGPU when supported by the browser, falling back automatically to WebGL2
+const DECK_DEVICE_PROPS: MapLibreOverlayProps["deviceProps"] = {
+  type: "best-available",
+};
+
+function DeckGLOverlay(props: MapLibreOverlayProps) {
+  const overlay = useControl(() => new MapLibreOverlay(props));
   overlay.setProps(props);
   return null;
 }
@@ -141,9 +153,9 @@ export default function VotesMap({
     return is3DMode && elevationApproach !== "none" ? [lightingEffect] : [];
   }, [is3DMode, elevationApproach]);
 
-  const getTooltip = ({ object }: { object?: GeoJSONFeature }) =>
+  const getTooltip = (info: PickingInfo<GeoJSONFeature>) =>
     createMapTooltip({
-      object,
+      object: info.object,
       colorApproach,
       elevationApproach,
       updateActiveHover,
@@ -184,7 +196,7 @@ export default function VotesMap({
           onLoad={(e) => onMapLoad({ target: e.target as never })}
           onMove={(e) => updateZoomLevel(e.viewState)}
         >
-          <DeckGLOverlay layers={layers} effects={effects} getTooltip={getTooltip as never} />
+          <DeckGLOverlay deviceProps={DECK_DEVICE_PROPS} layers={layers} effects={effects} getTooltip={getTooltip} />
         </Map>
         {(scaleToColorFunction || isScatterPlot || (is3DMode && !isScatterPlot && elevationApproach !== "none") || turnoutFilter?.enabled) && (
           <MapScale

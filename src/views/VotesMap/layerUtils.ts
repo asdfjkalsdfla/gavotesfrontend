@@ -171,7 +171,7 @@ export const createStandardGeoLayer = ({
           shininess: 24,
           specularColor: [38, 38, 38],
         }
-      : (null as never),
+      : false,
     getElevation: resolvedElevation as never,
     getFillColor: resolvedFillColor as never,
     getLineColor: isExtruded ? [20, 25, 35, 220] : isCountyLevel ? [255, 255, 255, 210] : [60, 60, 60, 160],
@@ -211,6 +211,7 @@ export const createSelectionHighlightLayer = ({
   return new GeoJsonLayer({
     id: `selection_highlight_${activeSelection}_${isExtruded ? "3d" : "2d"}`,
     pickable: false,
+    shadowEnabled: false,
     data: { type: "FeatureCollection", features: selectedFeatures } as unknown as string,
     stroked: true,
     filled: isExtruded,
