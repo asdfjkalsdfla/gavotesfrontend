@@ -267,7 +267,7 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("mounts a real MapLibreOverlay on a MapLibre canvas with WebGPU/WebGL2 fallback and 3D shadows", async () => {
+  it("mounts a real MapLibreOverlay on a MapLibre canvas with WebGPU/WebGL2 fallback and unshadowed 3D lighting", async () => {
     renderVotesMap({}, { elevationApproach: "absenteeTurnoutSameDay" });
 
     await waitFor(() => {
@@ -293,9 +293,7 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
     });
     const lighting = deck.props.effects[0] as LightingEffect;
     const keyLight = lighting.props.dirLight as DirectionalLight;
-    expect(keyLight.castShadows).toBe(true);
-    expect(lighting.shadowColor[3]).toBeGreaterThan(0);
-    expect(lighting.shadowColor[3]).toBeLessThan(0.5);
+    expect(keyLight.castShadows).toBe(false);
   });
 
   it("reuses static GeoJSON reference with stable IDs and renders React JSX tooltips via locationResults lookup", async () => {

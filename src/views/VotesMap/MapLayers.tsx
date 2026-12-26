@@ -1,5 +1,5 @@
-import { AmbientLight, DirectionalLight, LightingEffect, type LightingEffectProps } from "@deck.gl/core";
-import { createEffectComponent } from "@deck.gl/react";
+import { AmbientLight, DirectionalLight } from "@deck.gl/core";
+import { LightingEffect } from "@deck.gl/react/core";
 import { PolygonLayer, ScatterplotLayer } from "@deck.gl/react/layers";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import type { ITurnoutFilter } from "./PreferenceContext";
@@ -7,42 +7,19 @@ import { createTurnoutFilterPredicate } from "./mapUtils";
 import { getElectionResultGeoLayerProps, getScatterPlotLayerProps, getSelectionHighlightLayerProps, getStandardGeoLayerProps } from "./layerUtils";
 import type { ColorFunction, ElevationFunction, MapFeatureProperties, MapPolygonItem } from "./types";
 
-type ShadowColor = [number, number, number, number];
-
-interface ShadowTintedLightingEffectProps {
-  lights: LightingEffectProps;
-  shadowColor?: ShadowColor;
-}
-
-class ShadowTintedLightingEffect extends LightingEffect {
-  constructor({ lights, shadowColor }: ShadowTintedLightingEffectProps) {
-    super(lights);
-    if (shadowColor) {
-      this.shadowColor = shadowColor;
-    }
-  }
-}
-
-const ShadowLightingEffect = createEffectComponent(ShadowTintedLightingEffect);
-
 // Calibrated cartographic lighting: overhead-angled key light keeps horizontal top caps
-// bright and true to legend colors while vertical side walls and subtle shadows add 3D depth
-const CARTOGRAPHIC_LIGHTS: LightingEffectProps = {
-  ambientLight: new AmbientLight({ color: [255, 255, 255], intensity: 0.56 }),
-  dirLight: new DirectionalLight({
-    color: [255, 253, 250],
-    intensity: 0.88,
-    direction: [-0.25, -0.35, -1.0],
-    castShadows: true,
-  }),
-  fillLight: new DirectionalLight({ color: [238, 242, 248], intensity: 0.28, direction: [0.6, 0.5, -0.3] }),
-};
-
-// Subtle cool-slate shadow tint (normalized RGBA) so shadows add depth without muddying legend colors
-const SHADOW_COLOR: ShadowColor = [0.06, 0.09, 0.16, 0.28];
+// bright and true to legend colors while vertical side walls are cleanly shaded for 3D depth.
+// Shadows remain off so hover highlight redraws don't re-render shadow map cascades every frame.
+const ambientLight = new AmbientLight({ color: [255, 255, 255], intensity: 0.56 });
+const dirLight = new DirectionalLight({
+  color: [255, 253, 250],
+  intensity: 0.88,
+  direction: [-0.25, -0.35, -1.0],
+});
+const fillLight = new DirectionalLight({ color: [238, 242, 248], intensity: 0.28, direction: [0.6, 0.5, -0.3] });
 
 export function CartographicLightingEffect() {
-  return <ShadowLightingEffect lights={CARTOGRAPHIC_LIGHTS} shadowColor={SHADOW_COLOR} />;
+  return <LightingEffect ambientLight={ambientLight} dirLight={dirLight} fillLight={fillLight} />;
 }
 
 interface ElectionBubbleLayersProps {
