@@ -99,13 +99,13 @@ describe("layerUtils - getScatterPlotLayerProps (Vote Margin & Shift)", () => {
 });
 
 describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU elevationScale)", () => {
-  const emptyGeoJSON = { type: "FeatureCollection", features: [] };
+  const emptyPolygons = [];
 
   it("configures 3D extrusion, wireframe, lighting material, GPU elevationScale, and stable ID", () => {
     const props = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
       colorApproach: "voteShare",
-      dataGeoJSON: emptyGeoJSON,
+      polygonData: emptyPolygons,
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
       colorFunction: () => [180, 40, 42],
@@ -129,7 +129,7 @@ describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU
     const props3D = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
       colorApproach: "voteShare",
-      dataGeoJSON: emptyGeoJSON,
+      polygonData: emptyPolygons,
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
       colorFunction: () => [180, 40, 42],
@@ -139,7 +139,7 @@ describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU
     const props2D = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
       colorApproach: "blackPer",
-      dataGeoJSON: emptyGeoJSON,
+      polygonData: emptyPolygons,
       updateActiveSelection: () => {},
       elevationFunction: () => 1000,
       colorFunction: () => [100, 200, 100],
@@ -165,7 +165,7 @@ describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU
     const props = getStandardGeoLayerProps({
       elevationApproach: "absenteeTurnoutSameDay",
       colorApproach: "voteShare",
-      dataGeoJSON: emptyGeoJSON,
+      polygonData: emptyPolygons,
       locationResults,
       updateActiveSelection: () => {},
       elevationFunction: () => 5000,
@@ -189,7 +189,7 @@ describe("layerUtils - getStandardGeoLayerProps (3D vs 2D modes, stable IDs, GPU
 describe("layerUtils - bubble base and selection highlight props", () => {
   it("creates bubble base layer props with stable ID", () => {
     const props = getElectionResultGeoLayerProps({
-      dataGeoJSON: { type: "FeatureCollection", features: [] },
+      polygonData: [],
       updateActiveSelection: () => {},
       colorFunction: null,
     });
@@ -198,13 +198,10 @@ describe("layerUtils - bubble base and selection highlight props", () => {
   });
 
   it("creates non-shadow-casting selection highlight props with matching elevationScale when selection matches", () => {
-    const dataGeoJSON = {
-      type: "FeatureCollection",
-      features: [{ type: "Feature", properties: { id: "13121", CTYNAME: "Fulton" }, geometry: { type: "Polygon", coordinates: [] } }],
-    };
+    const polygonData = [{ polygon: [], properties: { id: "13121", CTYNAME: "Fulton" } }];
 
     const props = getSelectionHighlightLayerProps({
-      dataGeoJSON,
+      polygonData,
       activeSelection: "13121",
       elevationFunction: () => 1000,
       elevationApproach: "absenteeTurnoutSameDay",
@@ -216,11 +213,11 @@ describe("layerUtils - bubble base and selection highlight props", () => {
     expect(props.id).toBe(SELECTION_HIGHLIGHT_LAYER_ID);
     expect(props.shadowEnabled).toBe(false);
     expect(props.elevationScale).toBe(0.5);
-    expect(props.getElevation(dataGeoJSON.features[0])).toBe(1080);
+    expect(props.getElevation(polygonData[0])).toBe(1080);
 
     expect(
       getSelectionHighlightLayerProps({
-        dataGeoJSON,
+        polygonData,
         activeSelection: null,
         elevationFunction: null,
         elevationApproach: "none",

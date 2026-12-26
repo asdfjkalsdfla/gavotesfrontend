@@ -1,9 +1,9 @@
 import { formatMetricValue, getMetricValue } from "@/config/metrics";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import { resolveLocationRow } from "./mapUtils";
-import type { GeoJSONFeature, MapFeatureProperties } from "./types";
+import type { GeoJSONFeature, MapFeatureProperties, MapPolygonItem } from "./types";
 
-type TooltipObject = GeoJSONFeature | MapFeatureProperties | null | undefined;
+type TooltipObject = GeoJSONFeature | MapPolygonItem | MapFeatureProperties | null | undefined;
 
 const resolveMetricValue = (props: MapFeatureProperties, row: CombinedElectionRow | undefined, metricId: string): number | undefined => {
   if (!metricId || metricId === "none") return undefined;

@@ -3,6 +3,7 @@ import {
   countTurnoutSameDayMatches,
   createColorFunction,
   createElevationFunction,
+  extractPolygonData,
   extractSimpleData,
   resolveLocationRow,
   convertD3ColorToArray,
@@ -210,7 +211,62 @@ describe("mapUtils - createElevationFunction", () => {
   });
 });
 
-describe("mapUtils - resolveLocationRow & extractSimpleData", () => {
+describe("mapUtils - extractPolygonData, resolveLocationRow & extractSimpleData", () => {
+  it("flattens Polygon and MultiPolygon features into polygon rows sharing static properties", () => {
+    const rawGeoJSON = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { id: "13121", CTYNAME: "Fulton" },
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-84.5, 33.6],
+                [-84.3, 33.6],
+                [-84.3, 33.8],
+                [-84.5, 33.6],
+              ],
+            ],
+          },
+        },
+        {
+          type: "Feature",
+          properties: { id: "13051", CTYNAME: "Chatham" },
+          geometry: {
+            type: "MultiPolygon",
+            coordinates: [
+              [
+                [
+                  [-81.1, 32.0],
+                  [-81.0, 32.0],
+                  [-81.0, 32.1],
+                  [-81.1, 32.0],
+                ],
+              ],
+              [
+                [
+                  [-80.9, 31.9],
+                  [-80.8, 31.9],
+                  [-80.8, 32.0],
+                  [-80.9, 31.9],
+                ],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+
+    const polygons = extractPolygonData(rawGeoJSON);
+    expect(polygons).toHaveLength(3);
+    expect(polygons[0].properties).toBe(rawGeoJSON.features[0].properties);
+    expect(polygons[1].properties).toBe(rawGeoJSON.features[1].properties);
+    expect(polygons[2].properties).toBe(rawGeoJSON.features[1].properties);
+    expect(extractPolygonData(null)).toEqual([]);
+  });
+
   it("resolves rows from locationResults by feature id and extracts static feature properties", () => {
     const rawGeoJSON = {
       type: "FeatureCollection",

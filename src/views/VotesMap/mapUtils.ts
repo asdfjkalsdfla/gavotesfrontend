@@ -8,6 +8,7 @@ import type {
   GeoJSONFeature,
   GeoJSONFeatureCollection,
   MapFeatureProperties,
+  MapPolygonItem,
   RGBColor,
   ScaleToColorFunction,
   TurnoutBounds,
@@ -37,7 +38,7 @@ const COLOR_SCALE_DEM_V_REP = scaleLinear<RGBColor>()
     [8, 28, 88], // 1.00: Midnight Navy
   ]);
 
-type FeatureOrProperties = GeoJSONFeature | MapFeatureProperties | CombinedElectionRow | null | undefined;
+type FeatureOrProperties = GeoJSONFeature | MapPolygonItem | MapFeatureProperties | CombinedElectionRow | null | undefined;
 
 /**
  * Resolves election metrics for a GeoJSON feature or properties object by checking
@@ -175,6 +176,23 @@ export const createColorFunction = (
     return convertD3ColorToArray(scaleToColorFunction(value ?? 0));
   };
   return { colorFunction, scaleToColorFunction, scaleMin, scaleMax };
+};
+
+export const extractPolygonData = (dataGeoJSON: GeoJSONFeatureCollection | null | undefined): MapPolygonItem[] => {
+  if (!dataGeoJSON?.features) return [];
+  const polygons: MapPolygonItem[] = [];
+  for (const feature of dataGeoJSON.features) {
+    const { geometry, properties } = feature;
+    if (!geometry) continue;
+    if (geometry.type === "Polygon") {
+      polygons.push({ polygon: geometry.coordinates, properties });
+    } else if (geometry.type === "MultiPolygon") {
+      for (const coordinates of geometry.coordinates) {
+        polygons.push({ polygon: coordinates, properties });
+      }
+    }
+  }
+  return polygons;
 };
 
 export const extractSimpleData = (dataGeoJSONBase: GeoJSONFeatureCollection | null | undefined): MapFeatureProperties[] => {

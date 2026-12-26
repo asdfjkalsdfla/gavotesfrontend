@@ -281,21 +281,24 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
     });
 
     const deck = getOverlayDeck(mapHostState.latest!.controls[0]);
+    let polygonItem: unknown;
     await waitFor(() => {
-      const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { data?: unknown; shadowEnabled?: boolean } }>;
+      const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { data?: Array<{ properties: unknown }>; shadowEnabled?: boolean } }>;
       expect(layers).toHaveLength(2);
       expect(layers[0].id).toBe(CHOROPLETH_LAYER_ID);
-      // GeoJSON is passed directly by reference without cloning on election updates
-      expect(layers[0].props.data).toBe(SAMPLE_GEOJSON);
+      expect(layers[0].props.data).toHaveLength(1);
+      // Polygon row reuses the static GeoJSON feature properties reference without cloning on election updates
+      expect(layers[0].props.data?.[0]?.properties).toBe(SAMPLE_GEOJSON.features[0].properties);
+      polygonItem = layers[0].props.data?.[0];
       expect(layers[1].id).toBe(SELECTION_HIGHLIGHT_LAYER_ID);
       expect(layers[1].props.shadowEnabled).toBe(false);
     });
 
-    // Tooltip resolves metrics from locationResults even when GeoJSON feature properties have only static fields
+    // Tooltip resolves metrics from locationResults even when polygon properties have only static fields
     let tooltip: ReturnType<NonNullable<DeckProps["getTooltip"]>>;
     act(() => {
       tooltip = deck.props.getTooltip?.({
-        object: SAMPLE_GEOJSON.features[0],
+        object: polygonItem,
       } as PickingInfo);
     });
 

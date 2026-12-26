@@ -42,6 +42,39 @@ export default defineConfig({
   },
   build: {
     outDir: "build",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              // Isolate MapLibre so app edits never bust its ~1.1 MB browser cache
+              name: "vendor-maplibre",
+              test: (id) => {
+                const pkgPath = id.slice(id.lastIndexOf("node_modules/") + "node_modules/".length);
+                return /^(?:maplibre-gl|@vis\.gl\/react-maplibre|react-map-gl)\//.test(pkgPath);
+              },
+              priority: 20,
+            },
+            {
+              // Isolate core deck.gl runtime while keeping dynamic Arrow/SQL/GPU-device chunks lazy
+              name: "vendor-deckgl",
+              test: (id) => {
+                const idx = id.lastIndexOf("node_modules/");
+                if (idx === -1) return false;
+                const pkgPath = id.slice(idx + "node_modules/".length);
+                const isDeckFamily =
+                  /^(?:@deck\.gl|@luma\.gl|@math\.gl|@loaders\.gl|mjolnir\.js|@vis\.gl\/react-fiber|react-reconciler|its-fine|probe\.gl)\//.test(pkgPath);
+                if (!isDeckFamily) return false;
+                // Keep deck.gl v10's dynamically imported GPU device & SQL/Arrow chunks separate and lazy
+                return !/^(?:@math\.gl\/sql\/|@luma\.gl\/core\/dist\/(?:webgpu|webgl)\/|@deck\.gl\/core\/dist\/arrow\/)/.test(pkgPath);
+              },
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     // pool: "vmForks",

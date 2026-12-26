@@ -1,9 +1,9 @@
-import type { GeoJsonLayerProps, ScatterplotLayerProps } from "@deck.gl/layers";
+import type { PolygonLayerProps, ScatterplotLayerProps } from "@deck.gl/layers";
 import type { PickingInfo } from "@deck.gl/core";
 import { MAP_BUBBLE_METRICS, getMetricValue } from "@/config/metrics";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import { resolveLocationRow } from "./mapUtils";
-import type { ColorFunction, ElevationFunction, GeoJSONFeature, GeoJSONFeatureCollection, MapFeatureProperties, RGBColor } from "./types";
+import type { ColorFunction, ElevationFunction, MapFeatureLike, MapFeatureProperties, MapPolygonItem, RGBColor } from "./types";
 
 // Stable layer IDs allow deck.gl to reuse tessellated GPU geometry and run smooth transitions
 // across metric switches and 2D/3D toggles instead of destroying and rebuilding layers.
@@ -22,7 +22,9 @@ const LAYER_STYLES = {
   SELECTED_BORDER_COLOR: [250, 204, 21, 255] as RGBColor,
 };
 
-export type FilterPredicate = ((item: GeoJSONFeature | MapFeatureProperties) => boolean) | null;
+const getPolygonCoordinates = (d: MapPolygonItem) => d.polygon;
+
+export type FilterPredicate = ((item: MapFeatureLike | MapFeatureProperties) => boolean) | null;
 
 export interface ScatterPlotLayerOptions {
   colorApproach: string;
@@ -86,27 +88,28 @@ export const getScatterPlotLayerProps = ({
 };
 
 export interface ElectionResultGeoLayerOptions {
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   updateActiveSelection: (selection: string | null) => void;
   showSecondaryColor?: boolean;
   colorFunction: ColorFunction | null;
 }
 
 export const getElectionResultGeoLayerProps = ({
-  dataGeoJSON,
+  polygonData,
   updateActiveSelection,
   showSecondaryColor = false,
   colorFunction,
-}: ElectionResultGeoLayerOptions): GeoJsonLayerProps<MapFeatureProperties> => ({
+}: ElectionResultGeoLayerOptions): PolygonLayerProps<MapPolygonItem> => ({
   id: BUBBLE_BASE_LAYER_ID,
   pickable: true,
   autoHighlight: true,
   highlightColor: LAYER_STYLES.HIGHLIGHT_COLOR,
-  data: dataGeoJSON,
+  data: polygonData,
+  getPolygon: getPolygonCoordinates,
   opacity: showSecondaryColor ? 0.2 : 1,
   stroked: true,
   filled: true,
-  onClick: (info: PickingInfo<GeoJSONFeature>) => {
+  onClick: (info: PickingInfo<MapPolygonItem>) => {
     if (info.object?.properties?.id) {
       updateActiveSelection(info.object.properties.id);
     }
@@ -120,7 +123,7 @@ export const getElectionResultGeoLayerProps = ({
 export interface StandardGeoLayerOptions {
   elevationApproach: string;
   colorApproach: string;
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   locationResults?: Map<string, CombinedElectionRow> | null;
   updateActiveSelection: (selection: string | null) => void;
   elevationFunction: ElevationFunction | null;
@@ -135,7 +138,7 @@ export interface StandardGeoLayerOptions {
 export const getStandardGeoLayerProps = ({
   elevationApproach,
   colorApproach,
-  dataGeoJSON,
+  polygonData,
   locationResults,
   updateActiveSelection,
   elevationFunction,
@@ -145,18 +148,18 @@ export const getStandardGeoLayerProps = ({
   isCountyLevel = false,
   filterPredicate = null,
   filterKey = "off",
-}: StandardGeoLayerOptions): GeoJsonLayerProps<MapFeatureProperties> => {
+}: StandardGeoLayerOptions): PolygonLayerProps<MapPolygonItem> => {
   const isExtruded = Boolean(is3DMode && elevationApproach !== "none");
 
   const resolvedElevation: ElevationFunction | number = isExtruded
     ? filterPredicate && elevationFunction
-      ? (f: GeoJSONFeature) => (filterPredicate(f) ? elevationFunction(f) : 0)
+      ? (f: MapFeatureLike) => (filterPredicate(f) ? elevationFunction(f) : 0)
       : (elevationFunction ?? 0)
     : 0;
 
   const resolvedFillColor: ColorFunction | RGBColor =
     filterPredicate && colorFunction
-      ? (f: GeoJSONFeature) => (filterPredicate(f) ? colorFunction(f) : LAYER_STYLES.FILTERED_OUT_FILL)
+      ? (f: MapFeatureLike) => (filterPredicate(f) ? colorFunction(f) : LAYER_STYLES.FILTERED_OUT_FILL)
       : (colorFunction ?? LAYER_STYLES.TRANSPARENT_FILL);
 
   return {
@@ -164,11 +167,12 @@ export const getStandardGeoLayerProps = ({
     pickable: true,
     autoHighlight: true,
     highlightColor: LAYER_STYLES.HIGHLIGHT_COLOR,
-    data: dataGeoJSON,
+    data: polygonData,
+    getPolygon: getPolygonCoordinates,
     opacity: isExtruded ? 1 : isCountyLevel ? 0.88 : 0.65,
     stroked: true,
     filled: true,
-    onClick: (info: PickingInfo<GeoJSONFeature>) => {
+    onClick: (info: PickingInfo<MapPolygonItem>) => {
       if (info?.object?.properties?.id) {
         updateActiveSelection(info.object.properties.id);
       }
@@ -203,7 +207,7 @@ export const getStandardGeoLayerProps = ({
 };
 
 export interface SelectionHighlightLayerOptions {
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   activeSelection: string | null;
   locationResults?: Map<string, CombinedElectionRow> | null;
   elevationFunction: ElevationFunction | null;
@@ -213,32 +217,32 @@ export interface SelectionHighlightLayerOptions {
 }
 
 export const getSelectionHighlightLayerProps = ({
-  dataGeoJSON,
+  polygonData,
   activeSelection,
   locationResults,
   elevationFunction,
   elevationApproach,
   elevationScale = 1,
   is3DMode = true,
-}: SelectionHighlightLayerOptions): GeoJsonLayerProps<MapFeatureProperties> | null => {
-  if (!activeSelection || !dataGeoJSON?.features) return null;
-  const selectedFeatures = dataGeoJSON.features.filter((f) => String(f.properties?.id) === String(activeSelection));
-  if (selectedFeatures.length === 0) return null;
+}: SelectionHighlightLayerOptions): PolygonLayerProps<MapPolygonItem> | null => {
+  if (!activeSelection || polygonData.length === 0) return null;
+  const selectedPolygons = polygonData.filter((p) => String(p.properties?.id) === String(activeSelection));
+  if (selectedPolygons.length === 0) return null;
 
   const isExtruded = Boolean(is3DMode && elevationApproach !== "none");
-  const selectedCollection: GeoJSONFeatureCollection = { type: "FeatureCollection", features: selectedFeatures };
 
   return {
     id: SELECTION_HIGHLIGHT_LAYER_ID,
     pickable: false,
     shadowEnabled: false,
-    data: selectedCollection,
+    data: selectedPolygons,
+    getPolygon: getPolygonCoordinates,
     stroked: true,
     filled: isExtruded,
     extruded: isExtruded,
     wireframe: isExtruded,
     elevationScale: isExtruded ? elevationScale : 1,
-    getElevation: isExtruded && elevationFunction ? (f: GeoJSONFeature) => elevationFunction(f) + 80 : 0,
+    getElevation: isExtruded && elevationFunction ? (f: MapPolygonItem) => elevationFunction(f) + 80 : 0,
     getFillColor: [250, 204, 21, 35],
     getLineColor: LAYER_STYLES.SELECTED_BORDER_COLOR,
     lineWidthUnits: "pixels",

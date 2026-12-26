@@ -1,11 +1,11 @@
 import { AmbientLight, DirectionalLight, LightingEffect, type LightingEffectProps } from "@deck.gl/core";
 import { createEffectComponent } from "@deck.gl/react";
-import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/react/layers";
+import { PolygonLayer, ScatterplotLayer } from "@deck.gl/react/layers";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import type { ITurnoutFilter } from "./PreferenceContext";
 import { createTurnoutFilterPredicate } from "./mapUtils";
 import { getElectionResultGeoLayerProps, getScatterPlotLayerProps, getSelectionHighlightLayerProps, getStandardGeoLayerProps } from "./layerUtils";
-import type { ColorFunction, ElevationFunction, GeoJSONFeatureCollection, MapFeatureProperties } from "./types";
+import type { ColorFunction, ElevationFunction, MapFeatureProperties, MapPolygonItem } from "./types";
 
 type ShadowColor = [number, number, number, number];
 
@@ -47,7 +47,7 @@ export function CartographicLightingEffect() {
 
 interface ElectionBubbleLayersProps {
   colorApproach: string;
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   dataPropsOnly: MapFeatureProperties[];
   updateActiveSelection: (selection: string | null) => void;
   colorFunction: ColorFunction | null;
@@ -57,7 +57,7 @@ interface ElectionBubbleLayersProps {
 
 export function ElectionBubbleLayers({
   colorApproach,
-  dataGeoJSON,
+  polygonData,
   dataPropsOnly,
   updateActiveSelection,
   colorFunction,
@@ -68,8 +68,8 @@ export function ElectionBubbleLayers({
   const filterPredicate = createTurnoutFilterPredicate(turnoutFilter, locationResults);
   const filterKey = turnoutFilter?.enabled ? `${turnoutFilter.operator}_${turnoutFilter.threshold}` : "off";
 
-  const geoProps = getElectionResultGeoLayerProps({
-    dataGeoJSON,
+  const baseProps = getElectionResultGeoLayerProps({
+    polygonData,
     updateActiveSelection,
     colorFunction,
   });
@@ -85,7 +85,7 @@ export function ElectionBubbleLayers({
 
   return (
     <>
-      <GeoJsonLayer {...geoProps} />
+      <PolygonLayer {...baseProps} />
       <ScatterplotLayer {...scatterProps} />
     </>
   );
@@ -94,7 +94,7 @@ export function ElectionBubbleLayers({
 interface ChoroplethGeoLayerProps {
   elevationApproach: string;
   colorApproach: string;
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   updateActiveSelection: (selection: string | null) => void;
   elevationFunction: ElevationFunction | null;
   colorFunction: ColorFunction | null;
@@ -107,7 +107,7 @@ interface ChoroplethGeoLayerProps {
 export function ChoroplethGeoLayer({
   elevationApproach,
   colorApproach,
-  dataGeoJSON,
+  polygonData,
   updateActiveSelection,
   elevationFunction,
   colorFunction,
@@ -123,7 +123,7 @@ export function ChoroplethGeoLayer({
   const props = getStandardGeoLayerProps({
     elevationApproach,
     colorApproach,
-    dataGeoJSON,
+    polygonData,
     locationResults,
     updateActiveSelection,
     elevationFunction,
@@ -135,11 +135,11 @@ export function ChoroplethGeoLayer({
     filterKey,
   });
 
-  return <GeoJsonLayer {...props} />;
+  return <PolygonLayer {...props} />;
 }
 
 interface SelectionHighlightLayerProps {
-  dataGeoJSON: GeoJSONFeatureCollection;
+  polygonData: MapPolygonItem[];
   activeSelection: string | null;
   elevationFunction: ElevationFunction | null;
   elevationApproach: string;
@@ -148,7 +148,7 @@ interface SelectionHighlightLayerProps {
 }
 
 export function SelectionHighlightLayer({
-  dataGeoJSON,
+  polygonData,
   activeSelection,
   elevationFunction,
   elevationApproach,
@@ -157,7 +157,7 @@ export function SelectionHighlightLayer({
 }: SelectionHighlightLayerProps) {
   const { locationResults } = useElectionData();
   const props = getSelectionHighlightLayerProps({
-    dataGeoJSON,
+    polygonData,
     activeSelection,
     locationResults,
     elevationFunction,
@@ -167,5 +167,5 @@ export function SelectionHighlightLayer({
   });
 
   if (!props) return null;
-  return <GeoJsonLayer {...props} />;
+  return <PolygonLayer {...props} />;
 }

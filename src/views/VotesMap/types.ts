@@ -35,8 +35,15 @@ export interface GeoJSONFeatureCollection {
   features: GeoJSONFeature[];
 }
 
-export type ColorFunction = (feature: GeoJSONFeature) => RGBColor;
-export type ElevationFunction = (feature: GeoJSONFeature) => number;
+export interface MapPolygonItem {
+  polygon: GeoJSONPosition[][];
+  properties: MapFeatureProperties;
+}
+
+export type MapFeatureLike = GeoJSONFeature | MapPolygonItem;
+
+export type ColorFunction = (feature: MapFeatureLike) => RGBColor;
+export type ElevationFunction = (feature: MapFeatureLike) => number;
 export type ScaleToColorFunction = (t: number) => RGBColor | string;
 
 export interface TurnoutBounds {

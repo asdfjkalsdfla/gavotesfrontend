@@ -15,10 +15,17 @@ import { MapLoadingOverlay } from "./MapLoadingOverlay";
 import { CartographicLightingEffect, ChoroplethGeoLayer, ElectionBubbleLayers, SelectionHighlightLayer } from "./MapLayers";
 import { MapTooltip, TOOLTIP_CONTAINER_STYLE } from "./MapTooltip";
 import { useMapCamera } from "./useMapCamera";
-import { countTurnoutSameDayMatches, createColorFunction, createElevationFunction, extractSimpleData, getTurnoutSameDayBounds } from "./mapUtils";
+import {
+  countTurnoutSameDayMatches,
+  createColorFunction,
+  createElevationFunction,
+  extractPolygonData,
+  extractSimpleData,
+  getTurnoutSameDayBounds,
+} from "./mapUtils";
 import { shouldUseScatterPlot } from "./layerUtils";
 import { extractTooltipData } from "./tooltipUtils";
-import type { GeoJSONFeature } from "./types";
+import type { MapPolygonItem } from "./types";
 
 setWorkerUrl(workerUrl);
 
@@ -88,6 +95,7 @@ export default function VotesMap({
     });
 
   // Derived from static GeoJSON only (no cloning when election results change)
+  const polygonData = extractPolygonData(dataGeoJSON);
   const dataPropsOnly = extractSimpleData(dataGeoJSON);
 
   const { elevationFunction, elevationMin, elevationMax } = createElevationFunction(elevationApproach, isCountyLevel, locationResults);
@@ -97,7 +105,7 @@ export default function VotesMap({
   const turnoutBounds = getTurnoutSameDayBounds(locationResults, isCountyLevel);
   const turnoutStats = countTurnoutSameDayMatches(turnoutBounds, turnoutFilter);
 
-  const getTooltip: MapLibreDeckGLProps["getTooltip"] = (info: PickingInfo<GeoJSONFeature>) => {
+  const getTooltip: MapLibreDeckGLProps["getTooltip"] = (info: PickingInfo<MapPolygonItem>) => {
     if (!info.object) {
       updateActiveHover(null);
       return null;
@@ -161,11 +169,11 @@ export default function VotesMap({
         >
           <MapLibreDeckOverlay deviceProps={DECK_DEVICE_PROPS} getTooltip={getTooltip}>
             {is3DMode && elevationApproach !== "none" && <CartographicLightingEffect />}
-            {dataGeoJSON &&
+            {polygonData.length > 0 &&
               (isScatterPlot ? (
                 <ElectionBubbleLayers
                   colorApproach={colorApproach}
-                  dataGeoJSON={dataGeoJSON}
+                  polygonData={polygonData}
                   dataPropsOnly={dataPropsOnly}
                   updateActiveSelection={updateActiveSelection}
                   colorFunction={colorFunction}
@@ -177,7 +185,7 @@ export default function VotesMap({
                   <ChoroplethGeoLayer
                     elevationApproach={elevationApproach}
                     colorApproach={colorApproach}
-                    dataGeoJSON={dataGeoJSON}
+                    polygonData={polygonData}
                     updateActiveSelection={updateActiveSelection}
                     elevationFunction={elevationFunction}
                     colorFunction={colorFunction}
@@ -187,7 +195,7 @@ export default function VotesMap({
                     turnoutFilter={turnoutFilter}
                   />
                   <SelectionHighlightLayer
-                    dataGeoJSON={dataGeoJSON}
+                    polygonData={polygonData}
                     activeSelection={activeSelection}
                     elevationFunction={elevationFunction}
                     elevationApproach={elevationApproach}
