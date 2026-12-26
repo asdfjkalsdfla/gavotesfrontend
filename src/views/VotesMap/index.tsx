@@ -1,5 +1,5 @@
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Map, useMap } from "react-map-gl/maplibre";
 import { setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -79,6 +79,14 @@ export default function VotesMap({
   const turnoutFilter = mapPrefs?.turnoutFilter ?? localTurnoutFilter;
   const updateTurnoutFilter = mapPrefs?.updateTurnoutFilter ?? setLocalTurnoutFilter;
   const [heightScaleMultiplier, setHeightScaleMultiplier] = useState(1);
+  const lastHoveredIdRef = useRef<string | null>(null);
+
+  const notifyHover = (nextId: string | null) => {
+    if (lastHoveredIdRef.current !== nextId) {
+      lastHoveredIdRef.current = nextId;
+      updateActiveHover(nextId);
+    }
+  };
 
   const geoJSONFile = getGeoJSONFile(countyFilter, isCountyLevel);
   const { data: dataGeoJSON, isLoading: isLoadingGeoJSON, error: geoJSONError } = useGeoJSON(geoJSONFile);
@@ -107,7 +115,7 @@ export default function VotesMap({
 
   const getTooltip: MapLibreDeckGLProps["getTooltip"] = (info: PickingInfo<MapPolygonItem>) => {
     if (!info.object) {
-      updateActiveHover(null);
+      notifyHover(null);
       return null;
     }
 
@@ -118,16 +126,15 @@ export default function VotesMap({
       locationResults,
     });
 
-    if (data?.featureId) {
-      updateActiveHover(data.featureId);
-    }
+    notifyHover(data?.featureId ?? null);
 
     if (!data || (!data.colorText && !data.elevationText)) {
       return null;
     }
 
     return {
-      element: <MapTooltip key={data.featureId ?? data.name} data={data} />,
+      // Omit a changing `key` so React updates the tooltip text nodes in place on hover
+      element: <MapTooltip data={data} />,
       style: TOOLTIP_CONTAINER_STYLE,
     };
   };

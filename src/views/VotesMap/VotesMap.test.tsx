@@ -7,6 +7,7 @@ import { Deck, type DeckProps, type DirectionalLight, type LightingEffect, type 
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import type { ControlPosition, IControl, Map as MapLibreMap } from "maplibre-gl";
 import { ElectionDataContext } from "@/context/ElectionDataProvider";
+import { VoterSelectionProvider, useActiveHover, useUpdateActiveHover } from "@/context/VoterSelectionContext";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import VotesMap from "./index";
 import { BUBBLE_BASE_LAYER_ID, BUBBLE_SCATTER_LAYER_ID, CHOROPLETH_LAYER_ID, SELECTION_HIGHLIGHT_LAYER_ID } from "./layerUtils";
@@ -153,6 +154,22 @@ const SAMPLE_GEOJSON: GeoJSONFeatureCollection = {
         ],
       },
     },
+    {
+      type: "Feature",
+      properties: { id: "13089", CTYNAME: "DeKalb", centroid: [-84.2, 33.77] },
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [-84.3, 33.7],
+            [-84.1, 33.7],
+            [-84.1, 33.85],
+            [-84.3, 33.85],
+            [-84.3, 33.7],
+          ],
+        ],
+      },
+    },
   ],
 };
 
@@ -165,6 +182,15 @@ const createSampleLocationResults = () =>
         CTYNAME: "Fulton",
         electionResultsCurrent: { perDemocratic: 0.728, marginDemocratic: 142500 },
         absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.15, turnoutAbsenteeBallotsTotal: 1.05 },
+      } as unknown as CombinedElectionRow,
+    ],
+    [
+      "13089",
+      {
+        id: "13089",
+        CTYNAME: "DeKalb",
+        electionResultsCurrent: { perDemocratic: 0.831, marginDemocratic: 195000 },
+        absenteeBallotComparison: { turnoutAbsenteeBallotsSameDay: 1.08, turnoutAbsenteeBallotsTotal: 1.02 },
       } as unknown as CombinedElectionRow,
     ],
   ]);
@@ -286,7 +312,7 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
       const layers = (deck.props.layers ?? []) as Array<{ id: string; props: { data?: Array<{ properties: unknown }>; shadowEnabled?: boolean } }>;
       expect(layers).toHaveLength(2);
       expect(layers[0].id).toBe(CHOROPLETH_LAYER_ID);
-      expect(layers[0].props.data).toHaveLength(1);
+      expect(layers[0].props.data).toHaveLength(2);
       // Polygon row reuses the static GeoJSON feature properties reference without cloning on election updates
       expect(layers[0].props.data?.[0]?.properties).toBe(SAMPLE_GEOJSON.features[0].properties);
       polygonItem = layers[0].props.data?.[0];
@@ -388,6 +414,108 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
     await waitFor(() => {
       expect(deck.props.effects).toEqual([]);
     });
+  });
+
+  it("updates hover subscribers and tooltip in place without re-reconciling DeckGL", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["geoJSON", "static/shapeFiles/GA_counties_simple.json"], SAMPLE_GEOJSON);
+    const electionContext = {
+      elections: [],
+      statewideResults: { id: "GA", CTYNAME: "Georgia" } as CombinedElectionRow,
+      locationResults: createSampleLocationResults(),
+      countyResults: createSampleLocationResults(),
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+
+    function HoverConsumer() {
+      const activeHover = useActiveHover();
+      return <div data-testid="hover-consumer">{activeHover ?? "none"}</div>;
+    }
+
+    function MapWithHoverStore() {
+      const updateActiveHover = useUpdateActiveHover();
+      return (
+        <VotesMap
+          activeSelection={null}
+          updateActiveSelection={vi.fn()}
+          updateActiveHover={updateActiveHover}
+          isCountyLevel={true}
+          countyFilter={null}
+          updateIsCountyLevel={vi.fn()}
+          initialZoom={6.7}
+          userHasSetLevel={false}
+        />
+      );
+    }
+
+    const selectionValue = {
+      isCountyLevel: true,
+      activeSelection: null,
+      userHasSetLevel: false,
+      updateActiveSelection: vi.fn(),
+      updateIsCountyLevel: vi.fn(),
+      updateUserHasSetLevel: vi.fn(),
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ElectionDataContext.Provider value={electionContext}>
+          <VoterSelectionProvider value={selectionValue}>
+            <MapsPreferenceContextProvider>
+              <MapWithHoverStore />
+              <HoverConsumer />
+            </MapsPreferenceContextProvider>
+          </VoterSelectionProvider>
+        </ElectionDataContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
+    const overlay = mapHostState.latest!.controls[0] as MapLibreOverlay;
+    const deck = getOverlayDeck(overlay);
+    let polygonItems: Array<{ properties: { id?: string } }> = [];
+    await waitFor(() => {
+      const layers = (deck.props.layers ?? []) as Array<{ props: { data?: Array<{ properties: { id?: string } }> } }>;
+      expect(layers[0]?.props.data).toHaveLength(2);
+      polygonItems = layers[0].props.data!;
+    });
+
+    const setPropsSpy = vi.spyOn(overlay, "setProps");
+
+    // Hover Fulton twice (second call within same county should be deduplicated)
+    let firstTooltipEl: HTMLElement | undefined;
+    act(() => {
+      const t1 = deck.props.getTooltip?.({ object: polygonItems[0] } as PickingInfo) as { element: HTMLElement };
+      firstTooltipEl = t1.element;
+      deck.props.getTooltip?.({ object: polygonItems[0] } as PickingInfo);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("hover-consumer").textContent).toBe("13121");
+      expect(firstTooltipEl?.textContent).toContain("Fulton");
+    });
+
+    const tooltipCardNode = firstTooltipEl?.querySelector('[data-testid="map-tooltip"]');
+    expect(tooltipCardNode).not.toBeNull();
+
+    // Hover DeKalb: tooltip card DOM node updates in place (not unmounted/remounted)
+    // and MapLibreOverlay.setProps is never called by the hover state change
+    act(() => {
+      deck.props.getTooltip?.({ object: polygonItems[1] } as PickingInfo);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("hover-consumer").textContent).toBe("13089");
+      expect(firstTooltipEl?.textContent).toContain("DeKalb");
+    });
+
+    expect(firstTooltipEl?.querySelector('[data-testid="map-tooltip"]')).toBe(tooltipCardNode);
+    expect(setPropsSpy).not.toHaveBeenCalled();
   });
 
   it("cleans up overlay DOM, MapLibre listeners, and Deck resources on unmount", async () => {

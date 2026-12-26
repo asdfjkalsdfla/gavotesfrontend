@@ -64,7 +64,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
 
-  const [activeHover, updateActiveHover] = useState<string | null>(null);
   const [activeSelection, updateActiveSelectionState] = useState<string | null>(countyFilter);
   const [userHasSetLevel, updateUserHasSetLevel] = useState(!isCountyLevelInitial);
   const [isCountyLevel, updateIsCountyLevel] = useState(isCountyLevelInitial);
@@ -104,7 +103,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <ScatterPlotPreferenceContextProvider>
           <SummaryPreferenceContextProvider>
             <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType}>
-              <VoterSelectionProvider value={selectionContextValue} activeHover={activeHover} updateActiveHover={updateActiveHover}>
+              <VoterSelectionProvider value={selectionContextValue}>
                 <div className="grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
                   <Navigation
                     displayType={displayType}
