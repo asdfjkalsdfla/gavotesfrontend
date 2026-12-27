@@ -34,7 +34,7 @@ jobs:
       - name: Setup pnpm and Node.js
         uses: pnpm/setup@v3
         with:
-          runtime: "node@26.13.1"
+          runtime: "node@26.15.1"
           install: false
       - name: Install infra dependencies
         run: pnpm --dir infra install --frozen-lockfile
