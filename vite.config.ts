@@ -42,33 +42,6 @@ export default defineConfig({
   },
   build: {
     outDir: "build",
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            {
-              // Isolate React core runtime (including scheduler) so it stays cached across all routes
-              // and never creates a circular chunk dependency with react-reconciler
-              name: "vendor-react",
-              test: (id) => {
-                const idx = id.lastIndexOf("node_modules/");
-                return idx !== -1 && /^(?:react|react-dom|scheduler)\//.test(id.slice(idx + "node_modules/".length));
-              },
-              priority: 30,
-            },
-            {
-              // Isolate MapLibre (self-contained leaf bundle) so app edits never bust its ~1.1 MB cache
-              name: "vendor-maplibre",
-              test: (id) => {
-                const idx = id.lastIndexOf("node_modules/");
-                return idx !== -1 && /^(?:maplibre-gl|@vis\.gl\/react-maplibre|react-map-gl)\//.test(id.slice(idx + "node_modules/".length));
-              },
-              priority: 20,
-            },
-          ],
-        },
-      },
-    },
   },
   test: {
     // pool: "vmForks",
