@@ -91,16 +91,27 @@ export default function VotesMap({
   const geoJSONFile = getGeoJSONFile(countyFilter, isCountyLevel);
   const { data: dataGeoJSON, isLoading: isLoadingGeoJSON, error: geoJSONError } = useGeoJSON(geoJSONFile);
 
-  const { mapRef, initialViewState, is3DMode, isMapLoaded, hasShownMap, togglePerspective, rotateCamera, resetCameraView, onMapLoad, updateZoomLevel } =
-    useMapCamera({
-      countyFilter,
-      elevationApproach,
-      colorApproach,
-      updateColorApproach,
-      userHasSetLevel,
-      updateIsCountyLevel,
-      isLoadingGeoJSON,
-    });
+  const {
+    mapRef,
+    initialViewState,
+    is3DMode,
+    isMapLoaded,
+    hasShownMap,
+    togglePerspective,
+    rotateCamera,
+    resetCameraView,
+    onMapLoad,
+    onMapPitch,
+    updateZoomLevel,
+  } = useMapCamera({
+    countyFilter,
+    elevationApproach,
+    colorApproach,
+    updateColorApproach,
+    userHasSetLevel,
+    updateIsCountyLevel,
+    isLoadingGeoJSON,
+  });
 
   // Derived from static GeoJSON only (no cloning when election results change)
   const polygonData = extractPolygonData(dataGeoJSON);
@@ -173,6 +184,7 @@ export default function VotesMap({
           ref={mapRef}
           onLoad={(e) => onMapLoad({ target: e.target as never })}
           onMove={(e) => updateZoomLevel(e.viewState)}
+          onPitch={onMapPitch}
         >
           <MapLibreDeckOverlay deviceProps={DECK_DEVICE_PROPS} getTooltip={getTooltip}>
             {is3DMode && elevationApproach !== "none" && <CartographicLightingEffect />}

@@ -12,6 +12,7 @@ import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow"
 import VotesMap from "./index";
 import { BUBBLE_BASE_LAYER_ID, BUBBLE_SCATTER_LAYER_ID, CHOROPLETH_LAYER_ID, SELECTION_HIGHLIGHT_LAYER_ID } from "./layerUtils";
 import { MapPreferenceContext, MapsPreferenceContextProvider, type ITurnoutFilter } from "./PreferenceContext";
+import { PERSPECTIVE_2D, PERSPECTIVE_3D } from "./useMapCamera";
 import type { GeoJSONFeatureCollection } from "./types";
 
 vi.mock("maplibre-gl", () => ({
@@ -35,6 +36,7 @@ interface FakeMapContextValue {
   controls: IControl[];
   listeners: Map<string, Set<(...args: unknown[]) => void>>;
   triggerMove?: (viewState: { zoom: number; pitch?: number }) => void;
+  triggerPitch?: (event: { viewState: { pitch: number }; originalEvent?: unknown }) => void;
 }
 
 const FakeMapContext = createContext<FakeMapContextValue | null>(null);
@@ -46,23 +48,38 @@ const mapHostState = vi.hoisted(() => ({
 function createFakeMapLibreMap(container: HTMLDivElement, canvas: HTMLCanvasElement): FakeMapContextValue {
   const controls: IControl[] = [];
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  let currentPitch = 42;
+  let currentBearing = 352;
 
   const map = {
     getContainer: () => container,
     getCanvas: () => canvas,
     getCenter: () => ({ lng: -83.4, lat: 32.7 }),
     getZoom: () => 6.7,
-    getBearing: () => 352,
-    getPitch: () => 42,
+    getBearing: () => currentBearing,
+    getPitch: () => currentPitch,
     getPadding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     getRenderWorldCopies: () => true,
     getProjection: () => ({ type: "mercator" }),
     isStyleLoaded: () => true,
-    setPitch: vi.fn(),
-    setBearing: vi.fn(),
-    flyTo: vi.fn(),
-    easeTo: vi.fn(),
-    fitBounds: vi.fn(),
+    setPitch: vi.fn((pitch: number) => {
+      currentPitch = pitch;
+    }),
+    setBearing: vi.fn((bearing: number) => {
+      currentBearing = bearing;
+    }),
+    flyTo: vi.fn((opts?: { pitch?: number; bearing?: number }) => {
+      if (typeof opts?.pitch === "number") currentPitch = opts.pitch;
+      if (typeof opts?.bearing === "number") currentBearing = opts.bearing;
+    }),
+    easeTo: vi.fn((opts?: { pitch?: number; bearing?: number }) => {
+      if (typeof opts?.pitch === "number") currentPitch = opts.pitch;
+      if (typeof opts?.bearing === "number") currentBearing = opts.bearing;
+    }),
+    fitBounds: vi.fn((_bounds: unknown, opts?: { pitch?: number; bearing?: number }) => {
+      if (typeof opts?.pitch === "number") currentPitch = opts.pitch;
+      if (typeof opts?.bearing === "number") currentBearing = opts.bearing;
+    }),
     on: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
       if (!listeners.has(event)) listeners.set(event, new Set());
       listeners.get(event)!.add(handler);
@@ -94,10 +111,12 @@ vi.mock("react-map-gl/maplibre", () => ({
       children,
       onLoad,
       onMove,
+      onPitch,
     }: {
       children?: React.ReactNode;
       onLoad?: (e: { target: MapLibreMap }) => void;
       onMove?: (e: { viewState: { zoom: number; pitch?: number } }) => void;
+      onPitch?: (e: { viewState: { pitch: number }; originalEvent?: unknown }) => void;
     },
     ref: React.Ref<unknown>,
   ) {
@@ -107,12 +126,15 @@ vi.mock("react-map-gl/maplibre", () => ({
     onLoadRef.current = onLoad;
     const onMoveRef = useRef(onMove);
     onMoveRef.current = onMove;
+    const onPitchRef = useRef(onPitch);
+    onPitchRef.current = onPitch;
     const [host, setHost] = useState<FakeMapContextValue | null>(null);
 
     useEffect(() => {
       if (!containerRef.current || !canvasRef.current) return;
       const created = createFakeMapLibreMap(containerRef.current, canvasRef.current);
       created.triggerMove = (viewState) => onMoveRef.current?.({ viewState });
+      created.triggerPitch = (event) => onPitchRef.current?.(event);
       mapHostState.latest = created;
       setHost(created);
       onLoadRef.current?.({ target: created.map });
@@ -534,5 +556,157 @@ describe("VotesMap @deck.gl/react/maplibre v10 integration", () => {
     expect(host.listeners.get("render")?.size).toBe(0);
     expect(host.listeners.get("mousemove")?.size).toBe(0);
     expect(host.listeners.get("click")?.size).toBe(0);
+  });
+
+  it("defaults to 3D perspective when selecting an elevation option after moving on a 2D map", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["geoJSON", "static/shapeFiles/GA_counties_simple.json"], SAMPLE_GEOJSON);
+    const electionContext = {
+      elections: [],
+      statewideResults: { id: "GA", CTYNAME: "Georgia" } as CombinedElectionRow,
+      locationResults: createSampleLocationResults(),
+      countyResults: createSampleLocationResults(),
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+
+    const renderWithElevation = (elevationApproach: string, countyFilter: string | null = null) => (
+      <QueryClientProvider client={queryClient}>
+        <ElectionDataContext.Provider value={electionContext}>
+          <MapPreferenceContext.Provider
+            value={{
+              elevationApproach,
+              updateElevationApproach: vi.fn(),
+              colorApproach: "voteShare",
+              updateColorApproach: vi.fn(),
+              turnoutFilter: { enabled: false, operator: "gte", threshold: 1.0 } as ITurnoutFilter,
+              updateTurnoutFilter: vi.fn(),
+            }}
+          >
+            <VotesMap
+              activeSelection={null}
+              updateActiveSelection={vi.fn()}
+              updateActiveHover={vi.fn()}
+              isCountyLevel={true}
+              countyFilter={countyFilter}
+              updateIsCountyLevel={vi.fn()}
+              initialZoom={6.7}
+              userHasSetLevel={false}
+            />
+          </MapPreferenceContext.Provider>
+        </ElectionDataContext.Provider>
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(renderWithElevation("none"));
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
+    const host = mapHostState.latest!;
+    expect(host.map.setPitch).toHaveBeenCalledWith(PERSPECTIVE_2D.pitch);
+
+    // Simulate panning/zooming on the 2D map (pitch === 0) before selecting an elevation metric
+    act(() => {
+      host.triggerMove?.({ zoom: 6.9, pitch: 0 });
+    });
+
+    // Selecting an elevation metric (e.g. Early Vote Pace preset) should enter 3D by default
+    rerender(renderWithElevation("absenteeTurnoutSameDay"));
+
+    expect(screen.getByText("3D Perspective")).toBeDefined();
+    expect(host.map.flyTo).toHaveBeenCalledWith({ ...PERSPECTIVE_3D, duration: 800 });
+
+    const deck = getOverlayDeck(host.controls[0]);
+    await waitFor(() => {
+      expect(deck.props.effects).toHaveLength(1);
+      const layers = (deck.props.layers ?? []) as Array<{ props: { extruded?: boolean } }>;
+      expect(layers[0]?.props.extruded).toBe(true);
+    });
+
+    // Programmatic intermediate pitch frames during flyTo (no originalEvent) must not revert to 2D
+    act(() => {
+      host.triggerPitch?.({ viewState: { pitch: 3 } });
+    });
+    expect(screen.getByText("3D Perspective")).toBeDefined();
+
+    // User-initiated pitch down to flat switches to 2D Flat
+    act(() => {
+      host.triggerPitch?.({ viewState: { pitch: 5 }, originalEvent: new MouseEvent("mousemove") });
+    });
+    expect(screen.getByText("2D Flat")).toBeDefined();
+
+    // Selecting a different elevation option resets to 3D by default
+    host.map.setPitch(0);
+    vi.mocked(host.map.flyTo).mockClear();
+    rerender(renderWithElevation("absenteeTurnoutTotal"));
+
+    expect(screen.getByText("3D Perspective")).toBeDefined();
+    expect(host.map.flyTo).toHaveBeenCalledWith({ ...PERSPECTIVE_3D, duration: 800 });
+
+    // Clearing elevation returns to 2D
+    vi.mocked(host.map.flyTo).mockClear();
+    rerender(renderWithElevation("none"));
+    expect(host.map.flyTo).toHaveBeenCalledWith({ ...PERSPECTIVE_2D, duration: 800 });
+  });
+
+  it("does not cancel 3D flyTo with fitBounds when selecting an elevation option on a county-filtered map", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["geoJSON", "static/shapeFiles/counties/FULTON.json"], SAMPLE_GEOJSON);
+    const electionContext = {
+      elections: [],
+      statewideResults: { id: "GA", CTYNAME: "Georgia" } as CombinedElectionRow,
+      locationResults: createSampleLocationResults(),
+      countyResults: createSampleLocationResults(),
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+
+    const renderCountyMap = (elevationApproach: string) => (
+      <QueryClientProvider client={queryClient}>
+        <ElectionDataContext.Provider value={electionContext}>
+          <MapPreferenceContext.Provider
+            value={{
+              elevationApproach,
+              updateElevationApproach: vi.fn(),
+              colorApproach: "voteShare",
+              updateColorApproach: vi.fn(),
+              turnoutFilter: { enabled: false, operator: "gte", threshold: 1.0 } as ITurnoutFilter,
+              updateTurnoutFilter: vi.fn(),
+            }}
+          >
+            <VotesMap
+              activeSelection={null}
+              updateActiveSelection={vi.fn()}
+              updateActiveHover={vi.fn()}
+              isCountyLevel={false}
+              countyFilter="FULTON"
+              updateIsCountyLevel={vi.fn()}
+              initialZoom={10}
+              userHasSetLevel={false}
+            />
+          </MapPreferenceContext.Provider>
+        </ElectionDataContext.Provider>
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(renderCountyMap("none"));
+
+    await waitFor(() => {
+      expect(mapHostState.latest?.controls).toHaveLength(1);
+    });
+
+    const host = mapHostState.latest!;
+    vi.mocked(host.map.fitBounds).mockClear();
+    vi.mocked(host.map.flyTo).mockClear();
+
+    rerender(renderCountyMap("absenteeTurnoutSameDay"));
+
+    expect(screen.getByText("3D Perspective")).toBeDefined();
+    expect(host.map.flyTo).toHaveBeenCalledWith({ ...PERSPECTIVE_3D, duration: 800 });
+    expect(host.map.fitBounds).not.toHaveBeenCalled();
   });
 });

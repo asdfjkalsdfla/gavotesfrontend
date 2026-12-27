@@ -37,11 +37,20 @@ export function useMapCamera({
 }: UseMapCameraOptions) {
   const mapRef = useRef<MapRef | null>(null);
   const [userPrefersFlat, setUserPrefersFlat] = useState(false);
+  const [prevElevationApproach, setPrevElevationApproach] = useState(elevationApproach);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [hasShownMap, setHasShownMap] = useState(false);
 
   // Track last auto-switched level so pan/zoom frames never trigger redundant state updates
   const lastAutoCountyLevelRef = useRef<boolean | null>(null);
+
+  // Selecting an elevation option (or switching between them) should default to 3D
+  if (prevElevationApproach !== elevationApproach) {
+    setPrevElevationApproach(elevationApproach);
+    if (userPrefersFlat) {
+      setUserPrefersFlat(false);
+    }
+  }
 
   const is3DMode = elevationApproach !== "none" && !userPrefersFlat;
 
@@ -87,19 +96,23 @@ export function useMapCamera({
     const map = mapRef.current;
     if (!map) return;
     if (elevationApproach === "none") {
-      map.flyTo({ ...PERSPECTIVE_2D, duration: 800 });
-    } else if (!userPrefersFlat) {
+      const pitch = map.getPitch ? map.getPitch() : 0;
+      const bearing = map.getBearing ? map.getBearing() : 0;
+      if (pitch > 0 || bearing !== 0) {
+        map.flyTo({ ...PERSPECTIVE_2D, duration: 800 });
+      }
+    } else {
       const pitch = map.getPitch ? map.getPitch() : 0;
       if (pitch < 15) {
         map.flyTo({ ...PERSPECTIVE_3D, duration: 800 });
       }
     }
-  }, [elevationApproach, userPrefersFlat]);
+  }, [elevationApproach]);
 
   const prevCountyFilterRef = useRef(countyFilter);
   useEffect(() => {
     const map = mapRef.current;
-    if (map && (countyFilter || prevCountyFilterRef.current !== countyFilter)) {
+    if (map && prevCountyFilterRef.current !== countyFilter) {
       prevCountyFilterRef.current = countyFilter;
       const target = is3DMode ? PERSPECTIVE_3D : PERSPECTIVE_2D;
       const bounds = COUNTY_BOUNDS[countyFilter || "STATE"];
@@ -176,10 +189,16 @@ export function useMapCamera({
     setIsMapLoaded(true);
   };
 
-  const updateZoomLevel = (viewState: { zoom: number; pitch?: number }) => {
-    if (typeof viewState.pitch === "number") {
-      setUserPrefersFlat(viewState.pitch <= 15);
+  const onMapPitch = (event: { viewState?: { pitch?: number }; originalEvent?: unknown }) => {
+    // Only user-initiated pitch gestures while an elevation metric is active should toggle flat preference
+    if (elevationApproach === "none" || !event.originalEvent) return;
+    const pitch = event.viewState?.pitch;
+    if (typeof pitch === "number") {
+      setUserPrefersFlat(pitch <= 15);
     }
+  };
+
+  const updateZoomLevel = (viewState: { zoom: number }) => {
     if (!userHasSetLevel) {
       const nextIsCounty = viewState.zoom <= TRANSITION_ZOOM;
       if (lastAutoCountyLevelRef.current !== nextIsCounty) {
@@ -199,6 +218,7 @@ export function useMapCamera({
     rotateCamera,
     resetCameraView,
     onMapLoad,
+    onMapPitch,
     updateZoomLevel,
   };
 }
