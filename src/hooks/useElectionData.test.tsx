@@ -204,4 +204,118 @@ describe("useElectionData Hook", () => {
     // Baseline votes should be queried as of Day -25 (150 votes, not Day -28's 80 votes)
     expect(precinctRow?.absenteeBallotComparison?.previousVotesSameDay).toBe(150);
   });
+
+  it("retains previous combined election results while fetching a newly selected election (prevents colorless flash)", async () => {
+    const election2024: Election = {
+      name: "2024_general",
+      label: "2024 General",
+      date: "2024-11-05",
+      isCurrentElection: false,
+      races: [{ name: "President", republican: "Trump", democratic: "Harris" }],
+    };
+    const race2024: ElectionRace = {
+      name: "President",
+      republican: "Trump",
+      democratic: "Harris",
+      election: election2024,
+    };
+    const election2020: Election = {
+      name: "2020_general",
+      label: "2020 General",
+      date: "2020-11-03",
+      isCurrentElection: false,
+      races: [{ name: "President", republican: "Trump", democratic: "Biden" }],
+    };
+    const race2020: ElectionRace = {
+      name: "President",
+      republican: "Trump",
+      democratic: "Biden",
+      election: election2020,
+    };
+
+    const mockAbsenteeCurrent = [{ county: "FULTON", votesByDay: [{ DaysFromElection: -10, DateDT: "2026-10-24", votesToDate: 5000, votesOnDate: 500 }] }];
+    const mockAbsenteeBase = [{ county: "FULTON", votesByDay: [{ DaysFromElection: -10, DateDT: "2022-10-29", votesToDate: 4000, votesOnDate: 400 }] }];
+    const mockResults2024 = [
+      {
+        county: "FULTON",
+        races: [{ race: "President", democratic: 360000, republican: 140000 }],
+      },
+    ];
+    const mockResults2020 = [
+      {
+        county: "FULTON",
+        races: [{ race: "President", democratic: 380000, republican: 137000 }],
+      },
+    ];
+
+    let resolve2020Fetch!: (res: Response) => void;
+    const pending2020Promise = new Promise<Response>((resolve) => {
+      resolve2020Fetch = resolve;
+    });
+
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("absenteeSummary-2026_general-county.json")) {
+        return new Response(JSON.stringify(mockAbsenteeCurrent), { status: 200 });
+      }
+      if (url.includes("absenteeSummary-2022_general-county.json")) {
+        return new Response(JSON.stringify(mockAbsenteeBase), { status: 200 });
+      }
+      if (url.includes("electionResultsSummary-2024_general-county.json")) {
+        return new Response(JSON.stringify(mockResults2024), { status: 200 });
+      }
+      if (url.includes("electionResultsSummary-2020_general-county.json")) {
+        return pending2020Promise;
+      }
+      if (url.includes("demographics-county-2024.json")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const { result, rerender } = renderHook(
+      ({ currentRace }: { currentRace: ElectionRace }) =>
+        useElectionData({
+          absenteeElectionCurrent: mockElectionCurrent,
+          absenteeElectionBase: mockElectionBase,
+          resultsElectionRaceCurrent: currentRace,
+          resultsElectionRacePrevious: null,
+          level: "county",
+          isCountyLevel: true,
+          enabled: true,
+        }),
+      {
+        initialProps: { currentRace: race2024 },
+        wrapper: createWrapper(),
+      },
+    );
+
+    await waitFor(() => {
+      expect(result.current.data.get("FULTON")?.electionResultsCurrent?.democratic).toBe(360000);
+      expect(result.current.data.get("FULTON")?.absenteeBallotComparison).toBeDefined();
+    });
+
+    const settledBeforeSwitch = result.current.data;
+
+    // Switch to 2020 while the 2020 JSON request is still pending
+    rerender({ currentRace: race2020 });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(true);
+    });
+
+    // Previous complete dataset must remain visible (no undefined electionResultsCurrent flash)
+    expect(result.current.data).toBe(settledBeforeSwitch);
+    expect(result.current.data.get("FULTON")?.electionResultsCurrent?.democratic).toBe(360000);
+    expect(result.current.data.get("FULTON")?.absenteeBallotComparison).toBeDefined();
+
+    // Resolve the 2020 fetch and confirm atomic transition to new election results
+    resolve2020Fetch(new Response(JSON.stringify(mockResults2020), { status: 200 }));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.data.get("FULTON")?.electionResultsCurrent?.democratic).toBe(380000);
+    });
+    expect(result.current.data.get("FULTON")?.absenteeBallotComparison).toBeDefined();
+  });
 });

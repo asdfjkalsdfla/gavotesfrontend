@@ -1,9 +1,11 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import { combineElectionData, type RawDataRow } from "@/lib/electionResults/combineElectionData";
 import type { Election, ElectionRace } from "@/lib/electionResults/types";
+
+const EMPTY_COMBINED_DATA = new Map<string, CombinedElectionRow>();
 
 export type ElectionDataLevel = "state" | "county" | "precinct";
 
@@ -138,17 +140,39 @@ export const useElectionData = ({
   );
   const demographicsQuery = useDataFile<RawDataRow[]>(demographicsFileLocation, "Demographics", enabled && !!demographicsFileLocation);
 
+  const [retainedData, setRetainedData] = useState<Map<string, CombinedElectionRow> | null>(null);
+  const [prevLevel, setPrevLevel] = useState(level);
+
+  if (prevLevel !== level) {
+    setPrevLevel(level);
+    if (retainedData !== null) {
+      setRetainedData(null);
+    }
+  }
+
   // Critical loading: only consider active primary queries
   const isPrimaryAbsenteeLoading = !!absenteeCurrentFileLocation && absenteeCurrentQuery.isLoading;
   const isPrimaryResultsLoading = !!electionResultsCurrentFileLocation && electionResultsCurrentQuery.isLoading;
   const isLoading = enabled && (isPrimaryAbsenteeLoading || isPrimaryResultsLoading);
 
+  // Any enabled file query that does not have cached data yet (prevents intermediate
+  // partial combines from flashing colorless/flat counties when switching elections)
+  const hasPendingActiveQuery =
+    enabled &&
+    ((!!absenteeCurrentFileLocation && absenteeCurrentQuery.isLoading) ||
+      (!!absenteeBaseFileLocation && absenteeBaseQuery.isLoading) ||
+      (!!electionResultsCurrentFileLocation && electionResultsCurrentQuery.isLoading) ||
+      (!!electionResultBaseFileLocation && electionResultBaseQuery.isLoading) ||
+      (!!demographicsFileLocation && demographicsQuery.isLoading));
+
+  const shouldHoldPreviousData = hasPendingActiveQuery && retainedData !== null && retainedData.size > 0;
+
   const isError = enabled && (absenteeCurrentQuery.isError || electionResultsCurrentQuery.isError);
   const error = absenteeCurrentQuery.error || electionResultsCurrentQuery.error || demographicsQuery.error || null;
 
-  // Combine data progressively as domains arrive
-  const combinedData = useMemo((): Map<string, CombinedElectionRow> => {
-    if (!enabled) return new Map();
+  // Combine data once active queries settle (or progressively on initial load)
+  const freshData = useMemo((): Map<string, CombinedElectionRow> | null => {
+    if (!enabled || shouldHoldPreviousData) return null;
     return combineElectionData({
       absenteeCurrentJSON: absenteeCurrentQuery.data,
       absenteeBaseJSON: absenteeBaseQuery.data,
@@ -162,6 +186,7 @@ export const useElectionData = ({
     });
   }, [
     enabled,
+    shouldHoldPreviousData,
     absenteeCurrentQuery.data,
     absenteeBaseQuery.data,
     electionResultsCurrentQuery.data,
@@ -172,6 +197,12 @@ export const useElectionData = ({
     resultsElectionRacePrevious,
     targetDaysOut,
   ]);
+
+  if (enabled && !hasPendingActiveQuery && freshData !== null && freshData !== retainedData) {
+    setRetainedData(freshData);
+  }
+
+  const combinedData = !enabled ? EMPTY_COMBINED_DATA : shouldHoldPreviousData ? retainedData : (freshData ?? EMPTY_COMBINED_DATA);
 
   return {
     data: combinedData,
