@@ -45,31 +45,25 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          includeDependenciesRecursively: false,
           groups: [
             {
-              // Isolate MapLibre so app edits never bust its ~1.1 MB browser cache
-              name: "vendor-maplibre",
-              test: (id) => {
-                const pkgPath = id.slice(id.lastIndexOf("node_modules/") + "node_modules/".length);
-                return /^(?:maplibre-gl|@vis\.gl\/react-maplibre|react-map-gl)\//.test(pkgPath);
-              },
-              priority: 20,
-            },
-            {
-              // Isolate core deck.gl runtime while keeping dynamic Arrow/SQL/GPU-device chunks lazy
-              name: "vendor-deckgl",
+              // Isolate React core runtime (including scheduler) so it stays cached across all routes
+              // and never creates a circular chunk dependency with react-reconciler
+              name: "vendor-react",
               test: (id) => {
                 const idx = id.lastIndexOf("node_modules/");
-                if (idx === -1) return false;
-                const pkgPath = id.slice(idx + "node_modules/".length);
-                const isDeckFamily =
-                  /^(?:@deck\.gl|@luma\.gl|@math\.gl|@loaders\.gl|mjolnir\.js|@vis\.gl\/react-fiber|react-reconciler|its-fine|probe\.gl)\//.test(pkgPath);
-                if (!isDeckFamily) return false;
-                // Keep deck.gl v10's dynamically imported GPU device & SQL/Arrow chunks separate and lazy
-                return !/^(?:@math\.gl\/sql\/|@luma\.gl\/core\/dist\/(?:webgpu|webgl)\/|@deck\.gl\/core\/dist\/arrow\/)/.test(pkgPath);
+                return idx !== -1 && /^(?:react|react-dom|scheduler)\//.test(id.slice(idx + "node_modules/".length));
               },
-              priority: 10,
+              priority: 30,
+            },
+            {
+              // Isolate MapLibre (self-contained leaf bundle) so app edits never bust its ~1.1 MB cache
+              name: "vendor-maplibre",
+              test: (id) => {
+                const idx = id.lastIndexOf("node_modules/");
+                return idx !== -1 && /^(?:maplibre-gl|@vis\.gl\/react-maplibre|react-map-gl)\//.test(id.slice(idx + "node_modules/".length));
+              },
+              priority: 20,
             },
           ],
         },
