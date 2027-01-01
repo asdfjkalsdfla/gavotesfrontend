@@ -71,6 +71,7 @@ function buildViewerRequestCode(canonicalDomain: string, redirectHosts: string[]
     normalized === "/maps" ||
     normalized === "/table" ||
     normalized === "/scatter" ||
+    normalized === "/counties" ||
     normalized === "/precincts/match" ||
     /^\\/counties\\/[^/]+\\/(maps|table|scatter)$/.test(normalized)
   ) {

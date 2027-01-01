@@ -2,10 +2,14 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
+import { DEFAULT_RESULTS_RACE_CURRENT_ID, DEFAULT_RESULTS_RACE_PREVIOUS_ID } from "@/config/defaults";
+import electionsData from "@/data/elections.json";
 import { useIsHydrated } from "@/hooks/useIsHydrated";
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import { combineElectionData, type RawDataRow } from "@/lib/electionResults/combineElectionData";
 import type { Election, ElectionRace } from "@/lib/electionResults/types";
+import type { DisplayType } from "@/lib/routes";
+import { buildDataMetaDescription } from "@/lib/seo";
 
 const EMPTY_COMBINED_DATA = new Map<string, CombinedElectionRow>();
 
@@ -23,6 +27,7 @@ export interface UseElectionDataOptions {
   includeDemographics?: boolean;
   includeAbsentee?: boolean;
   countyFilter?: string | null;
+  allowSsrPrecincts?: boolean;
 }
 
 export const buildApiUrl = (category: string, prefix: string, name: string, level: string, countyFilter?: string | null): string | null => {
@@ -173,6 +178,82 @@ export const ensureCountySliceData = async (queryClient: QueryClient, params: Om
   );
 };
 
+// Dehydrates a single county's lightweight byCounty/ precinct JSONs during SSR for county table & scatter pages
+export const ensurePrecinctCountyData = async (queryClient: QueryClient, params: Omit<ElectionLevelPrefetchParams, "level"> & { county: string }) => {
+  const { county, resultsCurrentName, resultsBaseName, includeDemographics = true } = params;
+  const files: Array<[string | null, string]> = [
+    [buildApiUrl("electionResults", "electionResultsSummary", resultsCurrentName, "precinct", county), "Election Results Current"],
+    [resultsBaseName ? buildApiUrl("electionResults", "electionResultsSummary", resultsBaseName, "precinct", county) : null, "Election Result Base"],
+    ...(includeDemographics ? ([[buildDemographicsUrl("precinct", county), "Demographics"]] as Array<[string | null, string]>) : []),
+  ];
+  await Promise.all(
+    files.map(([url, description]) =>
+      url ? queryClient.ensureQueryData(dataFileQueryOptions<RawDataRow[]>(url, description)).catch(() => null) : Promise.resolve(null),
+    ),
+  );
+};
+
+function resolveElectionRace(raceId: string): ElectionRace | undefined {
+  const [electionName, raceName] = raceId.split("||");
+  if (!electionName || !raceName) return undefined;
+  const election = (electionsData as Election[]).find((e) => e.name === electionName);
+  const race = election?.races.find((r) => r.name === raceName);
+  if (!election || !race) return undefined;
+  return { name: race.name, republican: race.republican, democratic: race.democratic, election };
+}
+
+// Computes a data-driven <meta name="description"> during SSR/prerendering from the cached state or county slice
+export const loadRouteMetaDescription = async (
+  queryClient: QueryClient,
+  {
+    county,
+    displayType,
+    resultsCurrentRaceId = DEFAULT_RESULTS_RACE_CURRENT_ID,
+    resultsPreviousRaceId = DEFAULT_RESULTS_RACE_PREVIOUS_ID,
+  }: {
+    county?: string | null;
+    displayType: DisplayType;
+    resultsCurrentRaceId?: string;
+    resultsPreviousRaceId?: string;
+  },
+): Promise<string | undefined> => {
+  if (typeof window !== "undefined") return undefined;
+
+  const currentRace = resolveElectionRace(resultsCurrentRaceId);
+  const previousRace = resolveElectionRace(resultsPreviousRaceId);
+  if (!currentRace?.election) return undefined;
+
+  const level = county ? "county" : "state";
+  const curUrl = buildApiUrl("electionResults", "electionResultsSummary", currentRace.election.name, level);
+  const prevUrl = previousRace?.election ? buildApiUrl("electionResults", "electionResultsSummary", previousRace.election.name, level) : null;
+  const demoUrl = buildDemographicsUrl(level);
+
+  const loadRows = (url: string | null, description: string) => {
+    if (!url) return Promise.resolve<RawDataRow[] | null>(null);
+    return county
+      ? queryClient.ensureQueryData(countySliceQueryOptions(url, county, description)).catch(() => null)
+      : queryClient.ensureQueryData(dataFileQueryOptions<RawDataRow[]>(url, description)).catch(() => null);
+  };
+
+  const [curRows, prevRows, demoRows] = await Promise.all([
+    loadRows(curUrl, "Election Results Current"),
+    loadRows(prevUrl, "Election Result Base"),
+    loadRows(demoUrl, "Demographics"),
+  ]);
+
+  const combined = combineElectionData({
+    electionResultsCurrentJSON: curRows,
+    electionResultBaseJSON: prevRows,
+    demographicsJSON: demoRows,
+    isCountyLevel: Boolean(county),
+    resultsElectionRaceCurrent: currentRace,
+    resultsElectionRacePrevious: previousRace ?? null,
+  });
+
+  const row = county ? combined.get(county) : combined.values().next().value;
+  return buildDataMetaDescription({ row, currentRace, previousRace, county, displayType });
+};
+
 const useDataFile = (url: string | null, description: string, enabled: boolean, ssrCountySlice: string | null) =>
   useQuery(ssrCountySlice ? countySliceQueryOptions(url, ssrCountySlice, description, enabled) : dataFileQueryOptions<RawDataRow[]>(url, description, enabled));
 
@@ -188,11 +269,12 @@ export const useElectionData = ({
   includeDemographics = true,
   includeAbsentee = true,
   countyFilter = null,
+  allowSsrPrecincts = false,
 }: UseElectionDataOptions) => {
   const isHydrated = useIsHydrated();
   const ssrCountySlice = level === "county" && countyFilter && !isHydrated ? countyFilter : null;
   const precinctCounty = level === "precinct" ? countyFilter : null;
-  const effectiveEnabled = enabled && (level !== "precinct" || isHydrated);
+  const effectiveEnabled = enabled && (level !== "precinct" || isHydrated || (allowSsrPrecincts && Boolean(countyFilter)));
   const loadAbsentee = effectiveEnabled && includeAbsentee && isHydrated;
 
   const absenteeCurrentUrl = loadAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level, precinctCounty) : null;

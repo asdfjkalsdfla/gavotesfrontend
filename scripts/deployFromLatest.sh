@@ -74,5 +74,5 @@ expire_old_assets "s3://georgiavotesvisual/assets"
 
 aws cloudfront create-invalidation \
   --distribution-id EE4GWZ043VGRF \
-  --paths "/" "/maps*" "/table*" "/scatter*" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt"
+  --paths "/" "/maps*" "/table*" "/scatter*" "/counties" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt"
 

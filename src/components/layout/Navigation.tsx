@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useSearch, useParams, Link } from "@tanstack/react-router";
-import { Map as MapIcon, MapPin, Menu, ScatterChart, Search, SlidersHorizontal, Table2, X } from "lucide-react";
+import { List, Map as MapIcon, MapPin, Menu, ScatterChart, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { buildViewPath, decodeCountyParam, type DisplayType } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 interface NavigationProps {
-  displayType: DisplayType;
-  showOptions: boolean;
-  updateShowOptions: (show: boolean) => void;
+  displayType: DisplayType | "counties";
+  showOptions?: boolean;
+  updateShowOptions?: (show: boolean) => void;
   onClearCountyFilter?: () => void;
   onOpenSearch?: () => void;
 }
@@ -104,6 +104,24 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
                 </Link>
               );
             })}
+            <Link
+              to="/counties"
+              aria-current={displayType === "counties" ? "page" : undefined}
+              className={cn(
+                "group inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] leading-none whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
+                displayType === "counties"
+                  ? "bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80"
+                  : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900",
+              )}
+            >
+              <List
+                className={cn(
+                  "size-3.5 shrink-0 transition-colors",
+                  displayType === "counties" ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600",
+                )}
+              />
+              <span>Counties</span>
+            </Link>
           </div>
         </div>
 
@@ -127,23 +145,25 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
               </kbd>
             </button>
           )}
-          <button
-            type="button"
-            aria-pressed={showOptions}
-            onClick={() => {
-              updateShowOptions(!showOptions);
-              setMobileMenuOpen(false);
-            }}
-            className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:px-3",
-              showOptions
-                ? "border-slate-900 bg-slate-900 text-white shadow-xs hover:bg-slate-800"
-                : "border-slate-200/90 bg-white text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
-            )}
-          >
-            <SlidersHorizontal className="size-3.5 shrink-0" />
-            <span className="sr-only sm:not-sr-only">Settings</span>
-          </button>
+          {updateShowOptions && (
+            <button
+              type="button"
+              aria-pressed={Boolean(showOptions)}
+              onClick={() => {
+                updateShowOptions(!showOptions);
+                setMobileMenuOpen(false);
+              }}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:px-3",
+                showOptions
+                  ? "border-slate-900 bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+                  : "border-slate-200/90 bg-white text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
+              )}
+            >
+              <SlidersHorizontal className="size-3.5 shrink-0" />
+              <span className="sr-only sm:not-sr-only">Settings</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -213,6 +233,22 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
                   </li>
                 );
               })}
+              <li>
+                <Link
+                  to="/counties"
+                  aria-current={displayType === "counties" ? "page" : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
+                    displayType === "counties"
+                      ? "bg-slate-900 font-semibold text-white shadow-2xs"
+                      : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950",
+                  )}
+                >
+                  <List className={cn("size-4 shrink-0", displayType === "counties" ? "text-white" : "text-slate-400")} />
+                  <span>Counties</span>
+                </Link>
+              </li>
             </ul>
           </div>
         </>

@@ -27,6 +27,7 @@ interface ElectionDataProviderProps {
   countyFilter?: string | null;
   includeDemographics?: boolean;
   includeAbsentee?: boolean;
+  allowSsrPrecincts?: boolean;
   enabled?: boolean;
   children: ReactNode;
 }
@@ -41,6 +42,7 @@ export function ElectionDataProvider({
   countyFilter,
   includeDemographics = true,
   includeAbsentee = true,
+  allowSsrPrecincts = false,
   enabled = true,
   children,
 }: ElectionDataProviderProps) {
@@ -100,6 +102,7 @@ export function ElectionDataProvider({
     includeDemographics,
     includeAbsentee,
     countyFilter,
+    allowSsrPrecincts,
   });
 
   const locationQuery = isCountyLevel ? countyQuery : precinctQuery;

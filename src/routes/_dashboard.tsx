@@ -11,7 +11,7 @@ import {
   DEFAULT_SCATTER_Y_AXIS,
 } from "@/config/defaults";
 import { ABSENTEE_METRICS } from "@/config/metrics";
-import { ensureCountySliceData, ensureElectionLevelData, prefetchElectionLevelData } from "@/hooks/useElectionData";
+import { ensureCountySliceData, ensureElectionLevelData, ensurePrecinctCountyData, prefetchElectionLevelData } from "@/hooks/useElectionData";
 import { getDisplayTypeFromPathname, parseCountyFromPathname } from "@/lib/routes";
 
 export const Route = createFileRoute("/_dashboard")({
@@ -48,19 +48,18 @@ export const Route = createFileRoute("/_dashboard")({
     if (typeof window === "undefined") {
       const countyFilter = parseCountyFromPathname(location.pathname);
 
-      // County table views display precinct rows (client-only) with the summary sidebar hidden,
-      // so skip hydrating state/county JSONs into those 159 HTML files.
-      if (countyFilter && displayType === "table") return;
-
       // Skip hydrating heavy daily absentee JSONs into SSR HTML; the browser fetches
       // them from CloudFront cache after hydration.
       const ssrParams = { ...params, includeAbsentee: false };
       if (countyFilter) {
-        // County map/scatter pages only render this county's summary card on SSR,
-        // so dehydrate just its single row instead of all 159 counties.
+        // County pages dehydrate just this county's single summary row plus (for table & scatter)
+        // this county's lightweight byCounty/ precinct JSONs so real precinct rows & scatter dots prerender in HTML.
         await Promise.all([
           ensureElectionLevelData(context.queryClient, { ...ssrParams, level: "state" }),
           ensureCountySliceData(context.queryClient, { ...ssrParams, county: countyFilter }),
+          ...(displayType === "table" || displayType === "scatter"
+            ? [ensurePrecinctCountyData(context.queryClient, { ...ssrParams, county: countyFilter })]
+            : []),
         ]);
         return;
       }

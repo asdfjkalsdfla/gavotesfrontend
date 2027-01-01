@@ -1,13 +1,14 @@
 import { useMemo, lazy, Suspense } from "react";
 import { ZoomOut, ZoomIn, X } from "lucide-react";
-import { ClientOnly, useNavigate, useLocation } from "@tanstack/react-router";
+import { ClientOnly, Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { useElectionData } from "@/context/ElectionDataProvider";
 import { useActiveHover, useVoterSelectionContext } from "@/context/VoterSelectionContext";
 import { useSummaryPreferences } from "./PreferenceContext";
 import { numberFormat, numberFormatCurrency, numberFormatPercent, numberFormatRatio, formatLastUpdated, getMostRecentDate } from "@/lib/format";
 import { buildViewPath, getDisplayTypeFromPathname } from "@/lib/routes";
+import { buildNarrativeSummary, formatCountyName } from "@/lib/seo";
 import { RDIndicator } from "@/components/RDIndicator";
 import type ElectionResult from "@/lib/electionResults/ElectionResult";
 import type ElectionResultComparison from "@/lib/electionResults/ElectionResultComparison";
@@ -71,12 +72,49 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
 
   const historyLevel = resultSummary.PRECINCT_N ? "precinct" : resultSummary.CTYNAME ? "county" : "state";
   const historyLocationId = historyLevel === "state" ? null : resultSummary.id || resultSummary.CTYNAME || null;
+  const formattedCounty = resultSummary.CTYNAME ? formatCountyName(resultSummary.CTYNAME) : null;
+  const headingText = formattedCounty
+    ? resultSummary.PRECINCT_N
+      ? `${formattedCounty} County — ${resultSummary.PRECINCT_N}`
+      : `${formattedCounty} County`
+    : "The State of Georgia";
+  const narrativeSummary = !resultSummary.PRECINCT_N
+    ? buildNarrativeSummary({
+        row: resultSummary,
+        currentRace: currentElectionRace,
+        previousRace: previousElectionRace,
+        county: resultSummary.CTYNAME || null,
+      })
+    : null;
 
   return (
     <Card id="regionSummaryName" className="scroll-mt-[60px] md:scroll-mt-0">
       <CardHeader>
-        <CardTitle className="text-2xl">
-          {resultSummary.CTYNAME ? resultSummary.CTYNAME : "The State of Georgia"} {resultSummary.PRECINCT_N || ""}{" "}
+        <nav aria-label="Breadcrumb" className="mb-1 text-xs text-slate-500">
+          {formattedCounty ? (
+            <>
+              <Link to="/" className="hover:text-slate-900 hover:underline">
+                Georgia
+              </Link>
+              <span className="mx-1.5" aria-hidden="true">
+                /
+              </span>
+              <Link to="/counties" className="hover:text-slate-900 hover:underline">
+                Counties
+              </Link>
+              <span className="mx-1.5" aria-hidden="true">
+                /
+              </span>
+              <span className="font-medium text-slate-700">{formattedCounty} County</span>
+            </>
+          ) : (
+            <Link to="/counties" className="hover:text-slate-900 hover:underline">
+              Browse all 159 Georgia counties →
+            </Link>
+          )}
+        </nav>
+        <h1 className="text-2xl font-semibold leading-none tracking-tight">
+          {headingText}{" "}
           {activeSelection && activeSelection === resultSummary.id && (
             <span className="float-right">
               <Button
@@ -98,8 +136,9 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
               </Button>
             </span>
           )}
-        </CardTitle>
+        </h1>
         <CardDescription>Election results</CardDescription>
+        {narrativeSummary && <p className="pt-1 text-xs leading-relaxed text-slate-600">{narrativeSummary}</p>}
       </CardHeader>
       <CardContent className="grid gap-1">
         {!resultSummary.PRECINCT_N && (
@@ -139,7 +178,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         )}
         {showAbsentee && (
           <div>
-            <div className="text-lg font-bold pt-6">Absentee Ballots</div>
+            <h2 className="text-lg font-bold pt-6">Absentee Ballots</h2>
             <div className="grid grid-cols-[6fr_4fr] w-full items-center gap-1.5 p-2">
               <div>Accepted {absenteeElectionCurrentLabel}</div>
               <div className="text-right">{numberFormat.format(resultSummary?.absenteeCurrent?.totalAbsenteeVotes ?? 0)}</div>
@@ -169,7 +208,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         )}
         {showHistoricalTrend && (
           <>
-            <div className="text-lg font-bold pt-6">Historical Trend (2016–2026)</div>
+            <h2 className="text-lg font-bold pt-6">Historical Trend (2016–2026)</h2>
             <ClientOnly fallback={<div className="h-[220px] pt-2 text-xs text-muted-foreground">Loading historical trend...</div>}>
               <Suspense fallback={<div className="h-[220px] pt-2 text-xs text-muted-foreground">Loading historical trend...</div>}>
                 <HistoricalTrendChart level={historyLevel} locationId={historyLocationId} />
@@ -179,7 +218,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         )}
         {showDemographics && (resultSummary?.demographics?.total ?? 0) > 0 && resultSummary.demographics && (
           <>
-            <div className="text-lg font-bold pt-6">Demographics ({resultSummary.demographics.source ?? "Census ACS 2020–2024"})</div>
+            <h2 className="text-lg font-bold pt-6">Demographics ({resultSummary.demographics.source ?? "Census ACS 2020–2024"})</h2>
             <div className="grid grid-cols-[6fr_4fr] w-full items-center gap-1.5 p-2">
               <div>Population</div>
               <div className="text-right">{numberFormat.format(resultSummary.demographics.total ?? 0)}</div>
@@ -224,7 +263,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
         )}
         {showAbsentee && (
           <Suspense fallback={<div>Loading...</div>}>
-            <div className="text-lg font-bold pt-6">Votes by Day</div>
+            <h2 className="text-lg font-bold pt-6">Votes by Day</h2>
             <VotesByDateChart
               resultSummary={resultSummary}
               absenteeElectionCurrentLabel={absenteeElectionCurrentLabel}
@@ -255,9 +294,9 @@ function ElectionResultSummary({ race, raceResult, raceComparison, showVoteMode 
   const estVapTurnout = raceResult?.estVapTurnout;
   return (
     <div>
-      <div className="text-lg font-bold pt-6">
+      <h2 className="text-lg font-bold pt-6">
         {race?.election?.label} - {race?.name}
-      </div>
+      </h2>
       <div className="grid grid-cols-[6fr_4fr] items-center gap-1.5 p-2">
         <div>{race?.republican} (R)</div>
         <div className="text-right">

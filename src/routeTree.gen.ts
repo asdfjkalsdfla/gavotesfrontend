@@ -14,6 +14,7 @@ import { Route as DashboardIndexRouteImport } from './routes/_dashboard/index'
 import { Route as DashboardMapsRouteImport } from './routes/_dashboard/maps'
 import { Route as DashboardScatterRouteImport } from './routes/_dashboard/scatter'
 import { Route as DashboardTableRouteImport } from './routes/_dashboard/table'
+import { Route as CountiesIndexRouteImport } from './routes/counties/index'
 import { Route as PrecinctsMatchRouteImport } from './routes/precincts/match'
 import { Route as DashboardCountiesCountyMapsRouteImport } from './routes/_dashboard/counties/$county/maps'
 import { Route as DashboardCountiesCountyScatterRouteImport } from './routes/_dashboard/counties/$county/scatter'
@@ -42,6 +43,11 @@ const DashboardTableRoute = DashboardTableRouteImport.update({
   id: '/table',
   path: '/table',
   getParentRoute: () => DashboardRoute,
+} as any)
+const CountiesIndexRoute = CountiesIndexRouteImport.update({
+  id: '/counties/',
+  path: '/counties/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PrecinctsMatchRoute = PrecinctsMatchRouteImport.update({
   id: '/precincts/match',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/scatter': typeof DashboardScatterRoute
   '/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
+  '/counties/': typeof CountiesIndexRoute
   '/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
   '/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
   '/counties/$county/table': typeof DashboardCountiesCountyTableRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
   '/': typeof DashboardIndexRoute
+  '/counties': typeof CountiesIndexRoute
   '/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
   '/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
   '/counties/$county/table': typeof DashboardCountiesCountyTableRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/_dashboard/table': typeof DashboardTableRoute
   '/precincts/match': typeof PrecinctsMatchRoute
   '/_dashboard/': typeof DashboardIndexRoute
+  '/counties/': typeof CountiesIndexRoute
   '/_dashboard/counties/$county/maps': typeof DashboardCountiesCountyMapsRoute
   '/_dashboard/counties/$county/scatter': typeof DashboardCountiesCountyScatterRoute
   '/_dashboard/counties/$county/table': typeof DashboardCountiesCountyTableRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/scatter'
     | '/table'
     | '/precincts/match'
+    | '/counties/'
     | '/counties/$county/maps'
     | '/counties/$county/scatter'
     | '/counties/$county/table'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/table'
     | '/precincts/match'
     | '/'
+    | '/counties'
     | '/counties/$county/maps'
     | '/counties/$county/scatter'
     | '/counties/$county/table'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/_dashboard/table'
     | '/precincts/match'
     | '/_dashboard/'
+    | '/counties/'
     | '/_dashboard/counties/$county/maps'
     | '/_dashboard/counties/$county/scatter'
     | '/_dashboard/counties/$county/table'
@@ -136,6 +148,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRouteWithChildren
   PrecinctsMatchRoute: typeof PrecinctsMatchRoute
+  CountiesIndexRoute: typeof CountiesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -174,6 +187,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/table'
       preLoaderRoute: typeof DashboardTableRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/counties/': {
+      id: '/counties/'
+      path: '/counties'
+      fullPath: '/counties/'
+      preLoaderRoute: typeof CountiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/precincts/match': {
       id: '/precincts/match'
@@ -233,6 +253,7 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRouteWithChildren,
   PrecinctsMatchRoute: PrecinctsMatchRoute,
+  CountiesIndexRoute: CountiesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

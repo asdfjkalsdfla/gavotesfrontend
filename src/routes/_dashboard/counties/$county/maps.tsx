@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MapsRouteView, prefetchMapGeoJSON } from "@/components/RouteViews";
+import { loadRouteMetaDescription } from "@/hooks/useElectionData";
 import { buildViewPath, decodeCountyParam } from "@/lib/routes";
 import { buildDashboardHead } from "@/lib/seo";
 
@@ -9,16 +10,20 @@ function CountyMapsPage() {
 }
 
 export const Route = createFileRoute("/_dashboard/counties/$county/maps")({
-  head: ({ params }) => {
+  loader: async ({ context, params }) => {
+    const county = decodeCountyParam(params.county);
+    prefetchMapGeoJSON(context.queryClient, county);
+    const metaDescription = await loadRouteMetaDescription(context.queryClient, { county, displayType: "map" });
+    return { metaDescription };
+  },
+  head: ({ params, loaderData }) => {
     const county = decodeCountyParam(params.county);
     return buildDashboardHead({
       displayType: "map",
       county,
       canonicalPath: buildViewPath("map", county),
+      metaDescription: loaderData?.metaDescription,
     });
-  },
-  loader: ({ context, params }) => {
-    prefetchMapGeoJSON(context.queryClient, decodeCountyParam(params.county));
   },
   component: CountyMapsPage,
 });

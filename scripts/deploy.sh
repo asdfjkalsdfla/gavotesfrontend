@@ -43,4 +43,4 @@ aws s3 sync "${CLIENT_DIR}/" s3://georgiavotesvisual/ \
 
 aws cloudfront create-invalidation \
   --distribution-id EE4GWZ043VGRF \
-  --paths "/" "/maps*" "/table*" "/scatter*" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt" "/static/*"
+  --paths "/" "/maps*" "/table*" "/scatter*" "/counties" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt" "/static/*"

@@ -1,8 +1,10 @@
+import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { useNavigate } from "@tanstack/react-router";
 import { DataTableColumnHeader } from "./DataTableColumnHeader.tsx";
 import { DataTableCellNumeric } from "./DataTableCellNumeric.tsx";
 import { numberFormat, numberFormatCurrency, numberFormatPercent, numberFormatRatio } from "@/lib/format";
+import { buildViewPath } from "@/lib/routes";
+import { formatCountyName } from "@/lib/seo";
 import { RDIndicator } from "@/components/RDIndicator";
 import {
   ABSENTEE_COMPARISON_TABLE_METRICS,
@@ -16,8 +18,6 @@ import {
 import type CombinedElectionRow from "@/lib/electionResults/CombinedElectionRow";
 import type { Election, ElectionRace } from "@/lib/electionResults/types";
 import type { DataTableFeatures } from "./data-table-features.ts";
-
-type NavigateFn = ReturnType<typeof useNavigate>;
 
 function renderFormattedCell(rawValue: number | undefined, format: MetricFormat, partyPolarity: "D" | "R" = "D") {
   const value = rawValue ?? 0;
@@ -99,7 +99,6 @@ export function dataColumnBuilder(
 export function idColumnBuilder(
   isCountyLevel: boolean,
   updateIsCountyLevel: (value: boolean) => void,
-  navigate: NavigateFn,
   updateActiveSelection: (value: string | null) => void,
 ): ColumnDef<DataTableFeatures, CombinedElectionRow>[] {
   const idColumnsParent: ColumnDef<DataTableFeatures, CombinedElectionRow>[] = [
@@ -108,23 +107,25 @@ export function idColumnBuilder(
       accessorKey: "CTYNAME",
       meta: { title: "County" },
       header: ({ column }) => <DataTableColumnHeader column={column} title="County" />,
-      cell: ({ getValue }) =>
-        isCountyLevel ? (
-          <button
-            type="button"
+      cell: ({ getValue }) => {
+        const countyName = getValue<string>();
+        const displayName = countyName ? formatCountyName(countyName) : "";
+        return isCountyLevel ? (
+          <Link
+            to={buildViewPath("table", countyName)}
+            search={true}
             className="text-left underline hover:no-underline"
             onClick={() => {
-              const countyName = getValue<string>();
-              navigate({ to: `/counties/${encodeURIComponent(countyName)}/table`, search: true });
               updateIsCountyLevel(false);
               updateActiveSelection(countyName);
             }}
           >
-            {getValue<string>()}
-          </button>
+            {displayName}
+          </Link>
         ) : (
-          <span>{getValue<string>()}</span>
-        ),
+          <span>{displayName}</span>
+        );
+      },
       enableHiding: false,
     },
   ];

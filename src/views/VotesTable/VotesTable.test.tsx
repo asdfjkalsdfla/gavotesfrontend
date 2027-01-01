@@ -12,6 +12,22 @@ import { ElectionDataProvider } from "@/context/ElectionDataProvider";
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  Link: ({
+    children,
+    to,
+    search: _search,
+    ...props
+  }: {
+    children?: ReactElement | string;
+    to?: string;
+    search?: unknown;
+    className?: string;
+    onClick?: () => void;
+  }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 const MOCK_STATIC_DIR = path.resolve(import.meta.dirname, "../../mocks/static");

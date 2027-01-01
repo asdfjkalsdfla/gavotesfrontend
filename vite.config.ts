@@ -18,6 +18,7 @@ const prerenderPages = [
   { path: "/maps", sitemap: { exclude: true } },
   { path: "/table", sitemap: { priority: 0.9, changefreq: "weekly" as const } },
   { path: "/scatter", sitemap: { priority: 0.8, changefreq: "weekly" as const } },
+  { path: "/counties", sitemap: { priority: 0.9, changefreq: "weekly" as const } },
   ...countyNames.flatMap((county) => {
     const encoded = encodeURIComponent(county);
     return [
