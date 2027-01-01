@@ -18,30 +18,31 @@ const ALL_COUNTIES = Object.keys(countiesBB)
   .filter((name) => name !== "STATE")
   .sort();
 
-function resolveDefaultRace(raceId: string): ElectionRace | null {
-  const [electionName, raceName] = raceId.split("||");
+function resolveRace(raceId: string | undefined, fallbackId: string): ElectionRace | null {
+  const effectiveId = raceId && raceId.includes("||") ? raceId : fallbackId;
+  const [electionName, raceName] = effectiveId.split("||");
   const election = (electionsData as Election[]).find((e) => e.name === electionName);
   const race = election?.races.find((r) => r.name === raceName);
   if (!election || !race) return null;
   return { name: race.name, republican: race.republican, democratic: race.democratic, election };
 }
 
-const DEFAULT_CURRENT_RACE = resolveDefaultRace(DEFAULT_RESULTS_RACE_CURRENT_ID);
-const DEFAULT_PREVIOUS_RACE = resolveDefaultRace(DEFAULT_RESULTS_RACE_PREVIOUS_ID);
-const CURRENT_RESULTS_URL = DEFAULT_CURRENT_RACE?.election
-  ? buildApiUrl("electionResults", "electionResultsSummary", DEFAULT_CURRENT_RACE.election.name, "county")
-  : null;
-const PREVIOUS_RESULTS_URL = DEFAULT_PREVIOUS_RACE?.election
-  ? buildApiUrl("electionResults", "electionResultsSummary", DEFAULT_PREVIOUS_RACE.election.name, "county")
-  : null;
 const DEMOGRAPHICS_URL = buildDemographicsUrl("county");
 
 export const Route = createFileRoute("/counties/")({
   head: () => buildCountiesDirectoryHead(),
-  loader: async ({ context }) => {
+  loaderDeps: ({ search }) => ({
+    resultsElectionRaceCurrentID: search?.resultsElectionRaceCurrentID,
+    resultsElectionRacePreviousID: search?.resultsElectionRacePreviousID,
+  }),
+  loader: async ({ context, deps }) => {
+    const currentRace = resolveRace(deps.resultsElectionRaceCurrentID, DEFAULT_RESULTS_RACE_CURRENT_ID);
+    const previousRace = resolveRace(deps.resultsElectionRacePreviousID, DEFAULT_RESULTS_RACE_PREVIOUS_ID);
+    const currentUrl = currentRace?.election ? buildApiUrl("electionResults", "electionResultsSummary", currentRace.election.name, "county") : null;
+    const previousUrl = previousRace?.election ? buildApiUrl("electionResults", "electionResultsSummary", previousRace.election.name, "county") : null;
     const queries = [
-      dataFileQueryOptions<RawDataRow[]>(CURRENT_RESULTS_URL, "Election Results Current"),
-      dataFileQueryOptions<RawDataRow[]>(PREVIOUS_RESULTS_URL, "Election Result Base"),
+      dataFileQueryOptions<RawDataRow[]>(currentUrl, "Election Results Current"),
+      dataFileQueryOptions<RawDataRow[]>(previousUrl, "Election Result Base"),
       dataFileQueryOptions<RawDataRow[]>(DEMOGRAPHICS_URL, "Demographics"),
     ];
     if (typeof window === "undefined") {
@@ -57,8 +58,18 @@ export const Route = createFileRoute("/counties/")({
 
 function CountiesDirectoryPage() {
   const [filter, setFilter] = useState("");
-  const currentQuery = useQuery(dataFileQueryOptions<RawDataRow[]>(CURRENT_RESULTS_URL, "Election Results Current"));
-  const previousQuery = useQuery(dataFileQueryOptions<RawDataRow[]>(PREVIOUS_RESULTS_URL, "Election Result Base"));
+  const search = Route.useSearch();
+
+  const currentRace = useMemo(() => resolveRace(search?.resultsElectionRaceCurrentID, DEFAULT_RESULTS_RACE_CURRENT_ID), [search?.resultsElectionRaceCurrentID]);
+  const previousRace = useMemo(
+    () => resolveRace(search?.resultsElectionRacePreviousID, DEFAULT_RESULTS_RACE_PREVIOUS_ID),
+    [search?.resultsElectionRacePreviousID],
+  );
+  const currentUrl = currentRace?.election ? buildApiUrl("electionResults", "electionResultsSummary", currentRace.election.name, "county") : null;
+  const previousUrl = previousRace?.election ? buildApiUrl("electionResults", "electionResultsSummary", previousRace.election.name, "county") : null;
+
+  const currentQuery = useQuery(dataFileQueryOptions<RawDataRow[]>(currentUrl, "Election Results Current"));
+  const previousQuery = useQuery(dataFileQueryOptions<RawDataRow[]>(previousUrl, "Election Result Base"));
   const demographicsQuery = useQuery(dataFileQueryOptions<RawDataRow[]>(DEMOGRAPHICS_URL, "Demographics"));
 
   const countyMap = useMemo(
@@ -68,10 +79,10 @@ function CountiesDirectoryPage() {
         electionResultBaseJSON: previousQuery.data,
         demographicsJSON: demographicsQuery.data,
         isCountyLevel: true,
-        resultsElectionRaceCurrent: DEFAULT_CURRENT_RACE,
-        resultsElectionRacePrevious: DEFAULT_PREVIOUS_RACE,
+        resultsElectionRaceCurrent: currentRace,
+        resultsElectionRacePrevious: previousRace,
       }),
-    [currentQuery.data, previousQuery.data, demographicsQuery.data],
+    [currentQuery.data, previousQuery.data, demographicsQuery.data, currentRace, previousRace],
   );
 
   const normalizedFilter = filter.trim().toLowerCase();
@@ -85,7 +96,7 @@ function CountiesDirectoryPage() {
       <Navigation displayType="counties" />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <nav aria-label="Breadcrumb" className="mb-3 text-xs text-slate-500">
-          <Link to="/" className="hover:text-slate-900 hover:underline">
+          <Link to="/" search={true} className="hover:text-slate-900 hover:underline">
             Georgia
           </Link>
           <span className="mx-1.5" aria-hidden="true">
@@ -126,7 +137,7 @@ function CountiesDirectoryPage() {
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
                     <h2 className="text-base font-semibold text-slate-950">
-                      <Link to={buildViewPath("map", county)} className="hover:underline">
+                      <Link to={buildViewPath("map", county)} search={true} className="hover:underline">
                         {display} County
                       </Link>
                     </h2>
@@ -138,7 +149,7 @@ function CountiesDirectoryPage() {
                   </div>
                   {cur && (
                     <p className="mt-1 text-xs text-slate-500">
-                      {DEFAULT_CURRENT_RACE?.election?.label} {DEFAULT_CURRENT_RACE?.name}: {numberFormat.format(cur.totalVotes)} votes
+                      {currentRace?.election?.label} {currentRace?.name}: {numberFormat.format(cur.totalVotes)} votes
                       {pop ? ` · Pop. ${numberFormat.format(pop)}` : ""}
                     </p>
                   )}
@@ -146,6 +157,7 @@ function CountiesDirectoryPage() {
                 <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5 text-xs font-medium">
                   <Link
                     to={buildViewPath("map", county)}
+                    search={true}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                   >
                     <MapIcon className="size-3.5 text-slate-400" />
@@ -153,6 +165,7 @@ function CountiesDirectoryPage() {
                   </Link>
                   <Link
                     to={buildViewPath("table", county)}
+                    search={true}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                   >
                     <Table2 className="size-3.5 text-slate-400" />
@@ -160,6 +173,7 @@ function CountiesDirectoryPage() {
                   </Link>
                   <Link
                     to={buildViewPath("scatter", county)}
+                    search={true}
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                   >
                     <ScatterChart className="size-3.5 text-slate-400" />

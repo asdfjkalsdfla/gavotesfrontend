@@ -2,7 +2,11 @@ import React, { type ReactNode } from "react";
 import { ClientOnly, createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { dashboardSearchSchema } from "@/config/searchParams";
+import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { MapsPreferenceContextProvider } from "@/views/VotesMap/PreferenceContext";
+import { ScatterPlotPreferenceContextProvider } from "@/views/VotesScatter/PreferenceContext";
+import { SummaryPreferenceContextProvider } from "@/views/VotesSummary/PreferenceContext";
 import indexCss from "@/index.css?url";
 import appCss from "@/App.css?url";
 
@@ -65,15 +69,21 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 
 function RootComponent() {
   return (
-    <>
-      <Outlet />
-      {import.meta.env.DEV ? (
-        <ClientOnly>
-          <React.Suspense>
-            <TanStackRouterDevtools />
-          </React.Suspense>
-        </ClientOnly>
-      ) : null}
-    </>
+    <ElectionSelectionContextProvider>
+      <MapsPreferenceContextProvider>
+        <ScatterPlotPreferenceContextProvider>
+          <SummaryPreferenceContextProvider>
+            <Outlet />
+            {import.meta.env.DEV ? (
+              <ClientOnly>
+                <React.Suspense>
+                  <TanStackRouterDevtools />
+                </React.Suspense>
+              </ClientOnly>
+            ) : null}
+          </SummaryPreferenceContextProvider>
+        </ScatterPlotPreferenceContextProvider>
+      </MapsPreferenceContextProvider>
+    </ElectionSelectionContextProvider>
   );
 }

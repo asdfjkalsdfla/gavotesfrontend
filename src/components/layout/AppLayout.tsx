@@ -3,12 +3,11 @@ import { useParams, useSearch, useLocation, useNavigate } from "@tanstack/react-
 import Navigation from "./Navigation";
 import WelcomeText from "./WelcomeText";
 import VotesSummary from "@/views/VotesSummary";
-import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
 import { ElectionDataProvider } from "@/context/ElectionDataProvider";
 import { VoterSelectionProvider } from "@/context/VoterSelectionContext";
-import { ScatterPlotPreferenceContextProvider, useScatterPreference } from "@/views/VotesScatter/PreferenceContext";
-import { MapsPreferenceContextProvider, useMapPreference } from "@/views/VotesMap/PreferenceContext";
-import { SummaryPreferenceContextProvider, useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext";
+import { useScatterPreference } from "@/views/VotesScatter/PreferenceContext";
+import { useMapPreference } from "@/views/VotesMap/PreferenceContext";
+import { useSummaryPreferences } from "@/views/VotesSummary/PreferenceContext";
 import { ABSENTEE_METRICS, DEMOGRAPHICS_DEPENDENT_METRICS } from "@/config/metrics";
 import { buildViewPath, decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
 
@@ -134,55 +133,45 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ElectionSelectionContextProvider>
-      <MapsPreferenceContextProvider>
-        <ScatterPlotPreferenceContextProvider>
-          <SummaryPreferenceContextProvider>
-            <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType} allowSsrPrecincts={allowSsrPrecincts}>
-              <VoterSelectionProvider value={selectionContextValue}>
-                <div className="grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
-                  <Navigation
-                    displayType={displayType}
-                    showOptions={showOptions}
-                    updateShowOptions={updateShowOptions}
-                    onClearCountyFilter={handleClearCountyFilter}
-                    onOpenSearch={handleOpenSearch}
-                  />
-                  {hasMountedSearch && (
-                    <Suspense fallback={null}>
-                      <LocationSearchDialog
-                        open={searchOpen}
-                        onOpenChange={setSearchOpen}
-                        displayType={displayType}
-                        countyFilter={countyFilter}
-                        onClearCountyFilter={handleClearCountyFilter}
-                      />
-                    </Suspense>
-                  )}
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
-                    <main className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
-                      {children}
-                    </main>
-                    {(displayType !== "table" || showOptions) && (
-                      <aside aria-label="Election summary and options" className="p-4 md:col-span-1 md:overflow-y-auto">
-                        {showWelcome && <WelcomeText updateShowWelcome={updateShowWelcome} countyFilter={countyFilter} />}
-                        {(showOptions || showWelcome) && (
-                          <Suspense fallback={null}>
-                            <VoteMapOptions updateShowOptions={updateShowOptions} displayType={displayType} />
-                          </Suspense>
-                        )}
-                        <Suspense fallback={<div>Loading...</div>}>
-                          <VotesSummary countyFilter={countyFilter} />
-                        </Suspense>
-                      </aside>
-                    )}
-                  </div>
-                </div>
-              </VoterSelectionProvider>
-            </DashboardDataBridge>
-          </SummaryPreferenceContextProvider>
-        </ScatterPlotPreferenceContextProvider>
-      </MapsPreferenceContextProvider>
-    </ElectionSelectionContextProvider>
+    <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType} allowSsrPrecincts={allowSsrPrecincts}>
+      <VoterSelectionProvider value={selectionContextValue}>
+        <div className="grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
+          <Navigation
+            displayType={displayType}
+            showOptions={showOptions}
+            updateShowOptions={updateShowOptions}
+            onClearCountyFilter={handleClearCountyFilter}
+            onOpenSearch={handleOpenSearch}
+          />
+          {hasMountedSearch && (
+            <Suspense fallback={null}>
+              <LocationSearchDialog
+                open={searchOpen}
+                onOpenChange={setSearchOpen}
+                displayType={displayType}
+                countyFilter={countyFilter}
+                onClearCountyFilter={handleClearCountyFilter}
+              />
+            </Suspense>
+          )}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
+            <main className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>{children}</main>
+            {(displayType !== "table" || showOptions) && (
+              <aside aria-label="Election summary and options" className="p-4 md:col-span-1 md:overflow-y-auto">
+                {showWelcome && <WelcomeText updateShowWelcome={updateShowWelcome} countyFilter={countyFilter} />}
+                {(showOptions || showWelcome) && (
+                  <Suspense fallback={null}>
+                    <VoteMapOptions updateShowOptions={updateShowOptions} displayType={displayType} />
+                  </Suspense>
+                )}
+                <Suspense fallback={<div>Loading...</div>}>
+                  <VotesSummary countyFilter={countyFilter} />
+                </Suspense>
+              </aside>
+            )}
+          </div>
+        </div>
+      </VoterSelectionProvider>
+    </DashboardDataBridge>
   );
 }

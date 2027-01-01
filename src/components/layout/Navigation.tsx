@@ -104,29 +104,25 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
                 </Link>
               );
             })}
-            <Link
-              to="/counties"
-              aria-current={displayType === "counties" ? "page" : undefined}
-              className={cn(
-                "group inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] leading-none whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
-                displayType === "counties"
-                  ? "bg-white font-semibold text-slate-950 shadow-xs ring-1 ring-slate-200/80"
-                  : "font-medium text-slate-600 hover:bg-white/60 hover:text-slate-900",
-              )}
-            >
-              <List
-                className={cn(
-                  "size-3.5 shrink-0 transition-colors",
-                  displayType === "counties" ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600",
-                )}
-              />
-              <span>Counties</span>
-            </Link>
           </div>
         </div>
 
-        {/* Right: Search trigger + Settings toggle + Mobile menu trigger */}
+        {/* Right: Counties directory + Search trigger + Settings toggle + Mobile menu trigger */}
         <div className="flex items-center justify-end gap-1.5">
+          <Link
+            to="/counties"
+            search={search}
+            aria-current={displayType === "counties" ? "page" : undefined}
+            className={cn(
+              "hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:px-3 md:inline-flex",
+              displayType === "counties"
+                ? "border-slate-900 bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+                : "border-slate-200/90 bg-white text-slate-600 shadow-2xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
+            )}
+          >
+            <List className={cn("size-3.5 shrink-0", displayType === "counties" ? "text-white" : "text-slate-400")} />
+            <span>Counties</span>
+          </Link>
           {onOpenSearch && (
             <button
               type="button"
@@ -233,9 +229,10 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
                   </li>
                 );
               })}
-              <li>
+              <li className="mt-1 border-t border-slate-100 pt-1">
                 <Link
                   to="/counties"
+                  search={search}
                   aria-current={displayType === "counties" ? "page" : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
@@ -246,7 +243,7 @@ export default function Navigation({ displayType, showOptions, updateShowOptions
                   )}
                 >
                   <List className={cn("size-4 shrink-0", displayType === "counties" ? "text-white" : "text-slate-400")} />
-                  <span>Counties</span>
+                  <span>Browse All Counties</span>
                 </Link>
               </li>
             </ul>

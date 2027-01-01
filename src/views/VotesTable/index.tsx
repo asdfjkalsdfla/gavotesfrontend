@@ -42,13 +42,21 @@ export default function VotesTable({ isCountyLevel, countyFilter, updateIsCounty
   return (
     <div className="p-4" style={{ width: "10fr", height: "1fr" }} data-testid="electionResultTableWrapper">
       <nav aria-label="Breadcrumb" className="mb-1 text-xs text-slate-500">
-        <Link to="/" className="hover:text-slate-900 hover:underline">
+        <Link
+          to="/"
+          search={true}
+          className="hover:text-slate-900 hover:underline"
+          onClick={() => {
+            updateActiveSelection(null);
+            updateIsCountyLevel(true);
+          }}
+        >
           Georgia
         </Link>
         <span className="mx-1.5" aria-hidden="true">
           /
         </span>
-        <Link to="/counties" className="hover:text-slate-900 hover:underline">
+        <Link to="/counties" search={true} className="hover:text-slate-900 hover:underline">
           Counties
         </Link>
         {formattedCounty && (

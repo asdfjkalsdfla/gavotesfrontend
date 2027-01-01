@@ -5,33 +5,33 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import Navigation from "./Navigation";
 
 let mockParams: Record<string, string | undefined> = {};
+let mockSearch: Record<string, string | undefined> = {};
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({
-    children,
-    to,
-    search: _search,
-    onClick,
-    ...props
-  }: AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string; search?: unknown; children?: ReactNode }) => (
-    <a
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        onClick?.(e);
-      }}
-      {...props}
-    >
-      {children}
-    </a>
-  ),
-  useSearch: () => ({}),
+  Link: ({ children, to, search, onClick, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { to?: string; search?: unknown; children?: ReactNode }) => {
+    const qs =
+      search && typeof search === "object" && Object.keys(search).length > 0 ? `?${new URLSearchParams(search as Record<string, string>).toString()}` : "";
+    return (
+      <a
+        href={`${to ?? ""}${qs}`}
+        onClick={(e) => {
+          e.preventDefault();
+          onClick?.(e);
+        }}
+        {...props}
+      >
+        {children}
+      </a>
+    );
+  },
+  useSearch: () => mockSearch,
   useParams: () => mockParams,
 }));
 
 describe("Navigation", () => {
   beforeEach(() => {
     mockParams = {};
+    mockSearch = {};
   });
 
   it("renders the brand lockup and highlights the active view", () => {
@@ -103,5 +103,13 @@ describe("Navigation", () => {
     const searchBtn = screen.getByRole("button", { name: "Search counties and precincts" });
     fireEvent.click(searchBtn);
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries URL search params onto the Counties directory link", () => {
+    mockSearch = { colorApproach: "voteSwing", resultsElectionRaceCurrentID: "2024_general||President" };
+    render(<Navigation displayType="map" showOptions={false} updateShowOptions={vi.fn()} onOpenSearch={vi.fn()} />);
+
+    const countiesLink = screen.getByRole("link", { name: "Counties" });
+    expect(countiesLink.getAttribute("href")).toBe("/counties?colorApproach=voteSwing&resultsElectionRaceCurrentID=2024_general%7C%7CPresident");
   });
 });
