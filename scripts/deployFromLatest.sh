@@ -58,18 +58,21 @@ aws s3 sync s3://georgiavotesvisual-latest/assets s3://georgiavotesvisual/assets
 aws s3 sync s3://georgiavotesvisual-latest/ s3://georgiavotesvisual/ \
   --exclude "*" \
   --include "robots.txt" \
-  --include "sitemap.txt" \
+  --include "sitemap.xml" \
   --include "manifest.json" \
   --include "favicon.ico" \
   --include "icon-atlas.png" \
   --include "peach.webp"
-aws s3 cp s3://georgiavotesvisual-latest/index.html s3://georgiavotesvisual/index.html \
-  --content-type "text/html" \
-  --cache-control "public, max-age=0, must-revalidate" \
-  --metadata-directive REPLACE
+aws s3 sync s3://georgiavotesvisual-latest/ s3://georgiavotesvisual/ \
+  --exclude "*" \
+  --include "*.html" \
+  --exclude "static/*" \
+  --delete
 # aws s3 sync s3://georgiavotesvisual-latest/static s3://georgiavotesvisual/static
 
 expire_old_assets "s3://georgiavotesvisual/assets"
 
-aws cloudfront create-invalidation --distribution-id EE4GWZ043VGRF --paths "/index.html" "/robots.txt"
+aws cloudfront create-invalidation \
+  --distribution-id EE4GWZ043VGRF \
+  --paths "/" "/maps*" "/table*" "/scatter*" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt"
 

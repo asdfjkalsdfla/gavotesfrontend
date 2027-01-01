@@ -52,6 +52,8 @@ jobs:
           aws s3 sync build/ "s3://${{ steps.cdk.outputs.bucket_name }}/" \
             --exclude "*" \
             --include "*.html" \
+            --exclude "static/*" \
+            --delete \
             --cache-control "public, max-age=0, must-revalidate"
           aws s3 sync build/ "s3://${{ steps.cdk.outputs.bucket_name }}/" \
             --exclude "assets/*" \
@@ -63,4 +65,4 @@ jobs:
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "${{ steps.cdk.outputs.distribution_id }}" \
-            --paths "/" "/maps*" "/table*" "/scatter*" "/counties/*" "/precincts/*" "/sitemap.xml"
+            --paths "/" "/maps*" "/table*" "/scatter*" "/counties/*" "/precincts/*" "/_shell.html" "/sitemap.xml" "/robots.txt"
