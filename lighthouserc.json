@@ -5,9 +5,9 @@
       "isSinglePageApplication": false,
       "url": [
         "http://localhost/",
-        "http://localhost/scatter",
-        "http://localhost/table",
-        "http://localhost/counties/FULTON/maps"
+        "http://localhost/scatter/",
+        "http://localhost/table/",
+        "http://localhost/counties/FULTON/maps/"
       ],
       "numberOfRuns": 3,
       "settings": {
