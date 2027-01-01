@@ -85,6 +85,7 @@ export function ElectionDataProvider({
     targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
+    countyFilter,
   });
 
   const precinctQuery = useElectionDataQuery({
@@ -98,6 +99,7 @@ export function ElectionDataProvider({
     targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
+    countyFilter,
   });
 
   const locationQuery = isCountyLevel ? countyQuery : precinctQuery;

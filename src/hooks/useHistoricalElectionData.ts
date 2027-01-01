@@ -81,9 +81,10 @@ interface UseHistoricalElectionDataOptions {
 }
 
 export function useHistoricalElectionData({ level, locationId, enabled = true }: UseHistoricalElectionDataOptions) {
+  const precinctCounty = level === "precinct" && locationId?.includes("##") ? locationId.split("##")[0] : null;
   const { indexedByElection, isAnyLoading } = useQueries({
     queries: HISTORICAL_ELECTION_SPECS.map((spec) => {
-      const url = buildApiUrl("electionResults", "electionResultsSummary", spec.election.name, level);
+      const url = buildApiUrl("electionResults", "electionResultsSummary", spec.election.name, level, precinctCounty);
       return {
         ...dataFileQueryOptions<RawDataRow[]>(url, `Historical ${spec.election.label} (${level})`, enabled),
         select: (rows: RawDataRow[] | null) => indexRawRows(rows, level),

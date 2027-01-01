@@ -24,3 +24,8 @@ export function buildViewPath(displayType: DisplayType, county?: string | null):
 export function decodeCountyParam(county?: string | null): string | null {
   return county ? decodeURIComponent(county) : null;
 }
+
+export function parseCountyFromPathname(pathname: string): string | null {
+  const match = pathname.match(/^\/counties\/([^/]+)\/(maps|scatter|table)\/?$/);
+  return match ? decodeCountyParam(match[1]) : null;
+}

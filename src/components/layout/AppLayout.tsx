@@ -3,6 +3,7 @@ import { useParams, useSearch, useLocation, useNavigate } from "@tanstack/react-
 import Navigation from "./Navigation";
 import WelcomeText from "./WelcomeText";
 import VotesSummary from "@/views/VotesSummary";
+import { useIsHydrated } from "@/hooks/useIsHydrated";
 import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
 import { ElectionDataProvider } from "@/context/ElectionDataProvider";
 import { VoterSelectionProvider } from "@/context/VoterSelectionContext";
@@ -87,11 +88,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     void navigate({ to: buildViewPath(displayType), search: true });
   }, [displayType, navigate]);
 
-  const isHydrated = useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false,
-  );
+  const isHydrated = useIsHydrated();
   const hasDismissedWelcome = useSyncExternalStore(
     subscribeNoop,
     () => Boolean(localStorage.getItem("welcomeShown")),
@@ -165,11 +162,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     </Suspense>
                   )}
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
-                    <div className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
+                    <main className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
                       {children}
-                    </div>
+                    </main>
                     {(displayType !== "table" || showOptions) && (
-                      <div className="p-4 md:col-span-1 md:overflow-y-auto">
+                      <aside aria-label="Election summary and options" className="p-4 md:col-span-1 md:overflow-y-auto">
                         {showWelcome && <WelcomeText updateShowWelcome={updateShowWelcome} countyFilter={countyFilter} />}
                         {(showOptions || showWelcome) && (
                           <Suspense fallback={null}>
@@ -179,7 +176,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         <Suspense fallback={<div>Loading...</div>}>
                           <VotesSummary countyFilter={countyFilter} />
                         </Suspense>
-                      </div>
+                      </aside>
                     )}
                   </div>
                 </div>

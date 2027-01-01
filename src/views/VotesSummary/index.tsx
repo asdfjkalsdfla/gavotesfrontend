@@ -62,6 +62,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
   }, [resultSummary?.lastUpdated, statewideResults?.lastUpdated]);
 
   if (isSummaryLoading ?? isLoading) return <span>Loading...</span>;
+  if ((isSummaryLoading ?? isLoading) && !resultSummary?.id) return <span>Loading...</span>;
   if (isError) return <span>Error loading data: {error?.message}</span>;
   if (!resultSummary) return <span>No data available</span>;
 
@@ -82,6 +83,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
                 className="h-6 w-6"
                 variant="ghost"
                 size="icon"
+                aria-label="Clear location selection"
                 onClick={() => {
                   const newSelection = resultSummary.PRECINCT_N && countyFilter ? resultSummary.CTYNAME : null;
                   updateActiveSelection(newSelection);

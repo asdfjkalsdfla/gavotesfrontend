@@ -318,4 +318,74 @@ describe("useElectionData Hook", () => {
     });
     expect(result.current.data.get("FULTON")?.absenteeBallotComparison).toBeDefined();
   });
+
+  it("fetches per-county precinct slices when countyFilter is set and falls back to statewide on 404/403", async () => {
+    const requestedUrls: string[] = [];
+    const mockCountyPrecinctResults = [
+      {
+        county: "BEN HILL",
+        precinct: "EAST",
+        races: [{ race: "President", democratic: 410, republican: 820 }],
+      },
+    ];
+    const mockStatewidePrecinctDemographics = [
+      {
+        id: "BEN HILL##EAST",
+        county: "BEN HILL",
+        precinct: "EAST",
+        pop: 2000,
+        vap: 1500,
+      },
+    ];
+
+    vi.spyOn(global, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("/byCounty/electionResultsSummary-2024_general-precinct-BEN%20HILL.json")) {
+        return Promise.resolve(new Response(JSON.stringify(mockCountyPrecinctResults), { status: 200 }));
+      }
+      if (url.includes("/byCounty/demographics-precinct-2024-BEN%20HILL.json")) {
+        // Simulate S3 OAC 403 before backend upload to verify graceful fallback
+        return Promise.resolve(new Response(null, { status: 403, statusText: "Forbidden" }));
+      }
+      if (url.endsWith("static/demographics/demographics-precinct-2024.json")) {
+        return Promise.resolve(new Response(JSON.stringify(mockStatewidePrecinctDemographics), { status: 200 }));
+      }
+      return Promise.resolve(new Response(null, { status: 404, statusText: "Not Found" }));
+    });
+
+    const race2024 = {
+      name: "President",
+      democratic: "Harris",
+      republican: "Trump",
+      election: { name: "2024_general", label: "2024 General", date: "2024-11-05", races: [] },
+    };
+
+    const { result } = renderHook(
+      () =>
+        useElectionData({
+          absenteeElectionCurrent: null,
+          absenteeElectionBase: null,
+          resultsElectionRaceCurrent: race2024,
+          resultsElectionRacePrevious: null,
+          level: "precinct",
+          isCountyLevel: false,
+          enabled: true,
+          includeAbsentee: false,
+          includeDemographics: true,
+          countyFilter: "BEN HILL",
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      const row = result.current.data.get("BEN HILL##EAST");
+      expect(row?.electionResultsCurrent?.democratic).toBe(410);
+      expect(row?.demographics?.total).toBe(2000);
+    });
+
+    expect(requestedUrls.some((u) => u.includes("/byCounty/electionResultsSummary-2024_general-precinct-BEN%20HILL.json"))).toBe(true);
+    expect(requestedUrls.some((u) => u.includes("/byCounty/demographics-precinct-2024-BEN%20HILL.json"))).toBe(true);
+    expect(requestedUrls.some((u) => u.endsWith("static/demographics/demographics-precinct-2024.json"))).toBe(true);
+  });
 });

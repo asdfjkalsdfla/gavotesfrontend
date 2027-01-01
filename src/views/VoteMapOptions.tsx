@@ -106,6 +106,7 @@ export default function VoteMapSelectItems({ updateShowOptions, displayType }: V
               className="h-6 w-6"
               variant="ghost"
               size="icon"
+              aria-label="Close options"
               onClick={() => {
                 updateShowOptions(false);
               }}
