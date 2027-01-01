@@ -46,9 +46,17 @@ export const Route = createFileRoute("/_dashboard")({
     };
 
     if (typeof window === "undefined") {
+      // County table views display precinct rows (client-only) with the summary sidebar hidden,
+      // so skip hydrating state/county JSONs into those 159 HTML files.
+      const isCountyTableRoute = displayType === "table" && location.pathname.startsWith("/counties/");
+      if (isCountyTableRoute) return;
+
+      // Skip hydrating heavy daily absentee JSONs into SSR HTML; the browser fetches
+      // them from CloudFront cache after hydration.
+      const ssrParams = { ...params, includeAbsentee: false };
       await Promise.all([
-        ensureElectionLevelData(context.queryClient, { ...params, level: "state" }),
-        ensureElectionLevelData(context.queryClient, { ...params, level: "county" }),
+        ensureElectionLevelData(context.queryClient, { ...ssrParams, level: "state" }),
+        ensureElectionLevelData(context.queryClient, { ...ssrParams, level: "county" }),
       ]);
       return;
     }

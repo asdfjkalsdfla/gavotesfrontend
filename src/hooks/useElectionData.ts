@@ -140,21 +140,22 @@ export const useElectionData = ({
   includeDemographics = true,
   includeAbsentee = true,
 }: UseElectionDataOptions) => {
-  const absenteeCurrentFileLocation = includeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level) : null;
-  const absenteeBaseFileLocation = includeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionBase?.name || "", level) : null;
+  // Gate client-only datasets (precinct JSONs and heavy daily absentee JSONs) on
+  // useSyncExternalStore hydration so SSR and initial client hydration match cleanly.
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const effectiveIncludeAbsentee = includeAbsentee && isHydrated;
+  const absenteeCurrentFileLocation = effectiveIncludeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionCurrent?.name || "", level) : null;
+  const absenteeBaseFileLocation = effectiveIncludeAbsentee ? buildApiUrl("absentee", "absenteeSummary", absenteeElectionBase?.name || "", level) : null;
   const electionResultsCurrentFileLocation = buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRaceCurrent?.election?.name || "", level);
   const electionResultBaseFileLocation = resultsElectionRacePrevious
     ? buildApiUrl("electionResults", "electionResultsSummary", resultsElectionRacePrevious?.election?.name || "", level)
     : null;
   const demographicsFileLocation = !includeDemographics ? null : `${import.meta.env.VITE_API_URL_BASE}static/demographics/demographics-${level}-2024.json`;
 
-  // Keep statewide precinct JSON client-only so prerendered HTML stays small,
-  // using useSyncExternalStore so SSR and initial client hydration match cleanly.
-  const isHydrated = useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false,
-  );
   const effectiveEnabled = enabled && (level !== "precinct" || isHydrated);
 
   // Fetch all data files independently

@@ -20,10 +20,11 @@ interface DashboardDataBridgeProps {
   isCountyLevel: boolean;
   countyFilter: string | null;
   displayType: DisplayType;
+  enabled?: boolean;
   children: ReactNode;
 }
 
-function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, children }: DashboardDataBridgeProps) {
+function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, enabled = true, children }: DashboardDataBridgeProps) {
   const mapPrefs = useMapPreference();
   const scatterPrefs = useScatterPreference();
   const summaryPrefs = useSummaryPreferences();
@@ -43,7 +44,13 @@ function DashboardDataBridge({ isCountyLevel, countyFilter, displayType, childre
       Boolean(mapPrefs && (mapPrefs.elevationApproach !== "none" || ABSENTEE_METRICS.has(mapPrefs.colorApproach) || mapPrefs.turnoutFilter?.enabled)));
 
   return (
-    <ElectionDataProvider isCountyLevel={isCountyLevel} countyFilter={countyFilter} includeDemographics={includeDemographics} includeAbsentee={includeAbsentee}>
+    <ElectionDataProvider
+      isCountyLevel={isCountyLevel}
+      countyFilter={countyFilter}
+      includeDemographics={includeDemographics}
+      includeAbsentee={includeAbsentee}
+      enabled={enabled}
+    >
       {children}
     </ElectionDataProvider>
   );
@@ -80,11 +87,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     void navigate({ to: buildViewPath(displayType), search: true });
   }, [displayType, navigate]);
 
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
   const hasDismissedWelcome = useSyncExternalStore(
     subscribeNoop,
     () => Boolean(localStorage.getItem("welcomeShown")),
     () => false,
   );
+  const dataEnabled = !(displayType === "table" && Boolean(countyFilter)) || isHydrated;
   const [showOptions, updateShowOptions] = useState(false);
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const showWelcome = !welcomeDismissed && !hasDismissedWelcome && hideWelcomeParam !== "true";
@@ -130,7 +143,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <MapsPreferenceContextProvider>
         <ScatterPlotPreferenceContextProvider>
           <SummaryPreferenceContextProvider>
-            <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType}>
+            <DashboardDataBridge isCountyLevel={isCountyLevel} countyFilter={countyFilter} displayType={displayType} enabled={dataEnabled}>
               <VoterSelectionProvider value={selectionContextValue}>
                 <div className="grid w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:h-screen">
                   <Navigation

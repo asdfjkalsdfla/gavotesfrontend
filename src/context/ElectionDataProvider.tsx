@@ -27,6 +27,7 @@ interface ElectionDataProviderProps {
   countyFilter?: string | null;
   includeDemographics?: boolean;
   includeAbsentee?: boolean;
+  enabled?: boolean;
   children: ReactNode;
 }
 
@@ -35,7 +36,14 @@ export const ElectionDataContext = createContext<ElectionDataContextValue | null
 const EMPTY_ELECTION_MAP = new Map<string, CombinedElectionRow>();
 const EMPTY_ELECTION_ROW: CombinedElectionRow = { id: "", CTYNAME: "" };
 
-export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemographics = true, includeAbsentee = true, children }: ElectionDataProviderProps) {
+export function ElectionDataProvider({
+  isCountyLevel,
+  countyFilter,
+  includeDemographics = true,
+  includeAbsentee = true,
+  enabled = true,
+  children,
+}: ElectionDataProviderProps) {
   const { absenteeElectionBaseID, absenteeElectionCurrentID, resultsElectionRaceCurrentID, resultsElectionRacePreviousID } = useElectionSelection();
 
   const absenteeElectionCurrent = useMemo(() => convertElectionIDToObject(absenteeElectionCurrentID), [absenteeElectionCurrentID]);
@@ -51,7 +59,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemog
     resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "state",
     isCountyLevel: false,
-    enabled: true,
+    enabled,
     includeDemographics,
     includeAbsentee,
   });
@@ -73,7 +81,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemog
     resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "county",
     isCountyLevel: true,
-    enabled: true,
+    enabled,
     targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
@@ -86,7 +94,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemog
     resultsElectionRacePrevious: resultsElectionRacePrevious || null,
     level: "precinct",
     isCountyLevel: false,
-    enabled: !isCountyLevel,
+    enabled: enabled && !isCountyLevel,
     targetDaysOut: statewideTargetDaysOut,
     includeDemographics,
     includeAbsentee,
