@@ -11,7 +11,7 @@ import {
   DEFAULT_SCATTER_Y_AXIS,
 } from "@/config/defaults";
 import { ABSENTEE_METRICS } from "@/config/metrics";
-import { prefetchElectionLevelData } from "@/hooks/useElectionData";
+import { ensureElectionLevelData, prefetchElectionLevelData } from "@/hooks/useElectionData";
 import { getDisplayTypeFromPathname } from "@/lib/routes";
 
 export const Route = createFileRoute("/_dashboard")({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_dashboard")({
     resultsElectionRaceCurrentID: search?.resultsElectionRaceCurrentID,
     resultsElectionRacePreviousID: search?.resultsElectionRacePreviousID,
   }),
-  loader: ({ context, deps, location }) => {
+  loader: async ({ context, deps, location }) => {
     const displayType = getDisplayTypeFromPathname(location.pathname);
     const scatterX = deps.scatterXAxis || DEFAULT_SCATTER_X_AXIS;
     const scatterY = deps.scatterYAxis || DEFAULT_SCATTER_Y_AXIS;
@@ -44,6 +44,15 @@ export const Route = createFileRoute("/_dashboard")({
       resultsBaseName,
       includeAbsentee,
     };
+
+    if (typeof window === "undefined") {
+      await Promise.all([
+        ensureElectionLevelData(context.queryClient, { ...params, level: "state" }),
+        ensureElectionLevelData(context.queryClient, { ...params, level: "county" }),
+      ]);
+      return;
+    }
+
     prefetchElectionLevelData(context.queryClient, { ...params, level: "state" });
     prefetchElectionLevelData(context.queryClient, { ...params, level: "county" });
   },

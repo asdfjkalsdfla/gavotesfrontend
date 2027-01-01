@@ -124,7 +124,7 @@ export default function VotesByDateChart({
           </Button>
         </div>
       </div>
-      <Chart definition={definition} height={200} ariaLabel={isCumulative ? "Cumulative votes by day" : "Votes by day"} />
+      <Chart definition={definition} height={200} initialWidth={320} ariaLabel={isCumulative ? "Cumulative votes by day" : "Votes by day"} />
     </div>
   );
 }

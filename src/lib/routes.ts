@@ -7,8 +7,9 @@ const DISPLAY_TYPE_TO_SEGMENT: Record<DisplayType, string> = {
 };
 
 export function getDisplayTypeFromPathname(pathname: string): DisplayType {
-  if (pathname.endsWith("/scatter") || pathname === "/scatter") return "scatter";
-  if (pathname.endsWith("/table") || pathname === "/table") return "table";
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (normalized.endsWith("/scatter")) return "scatter";
+  if (normalized.endsWith("/table")) return "table";
   return "map";
 }
 

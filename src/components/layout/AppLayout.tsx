@@ -1,8 +1,7 @@
-import { useState, useCallback, useMemo, lazy, Suspense, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useMemo, useSyncExternalStore, lazy, Suspense, type ReactNode } from "react";
 import { useParams, useSearch, useLocation, useNavigate } from "@tanstack/react-router";
 import Navigation from "./Navigation";
 import WelcomeText from "./WelcomeText";
-import LocationSearchDialog from "./LocationSearchDialog";
 import VotesSummary from "@/views/VotesSummary";
 import { ElectionSelectionContextProvider } from "@/context/ElectionSelectionContext";
 import { ElectionDataProvider } from "@/context/ElectionDataProvider";
@@ -14,6 +13,8 @@ import { ABSENTEE_METRICS, DEMOGRAPHICS_DEPENDENT_METRICS } from "@/config/metri
 import { buildViewPath, decodeCountyParam, getDisplayTypeFromPathname, type DisplayType } from "@/lib/routes";
 
 const VoteMapOptions = lazy(() => import("@/views/VoteMapOptions"));
+const LocationSearchDialog = lazy(() => import("./LocationSearchDialog"));
+const subscribeNoop = () => () => {};
 
 interface DashboardDataBridgeProps {
   isCountyLevel: boolean;
@@ -58,9 +59,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const levelParam = search?.level;
   const isCountyLevelInitial = levelParam ? levelParam === "county" : !countyFilter;
 
-  const welcomeMessageShown = localStorage.getItem("welcomeShown");
   const hideWelcomeParam = search?.hideWelcome;
-  const showWelcomeOnLoad = !(hideWelcomeParam === "true" || welcomeMessageShown);
 
   const displayType = getDisplayTypeFromPathname(location.pathname);
 
@@ -81,9 +80,38 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     void navigate({ to: buildViewPath(displayType), search: true });
   }, [displayType, navigate]);
 
+  const hasDismissedWelcome = useSyncExternalStore(
+    subscribeNoop,
+    () => Boolean(localStorage.getItem("welcomeShown")),
+    () => false,
+  );
   const [showOptions, updateShowOptions] = useState(false);
-  const [showWelcome, updateShowWelcome] = useState(showWelcomeOnLoad);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const showWelcome = !welcomeDismissed && !hasDismissedWelcome && hideWelcomeParam !== "true";
+  const updateShowWelcome = useCallback((show: boolean) => {
+    setWelcomeDismissed(!show);
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [hasMountedSearch, setHasMountedSearch] = useState(false);
+
+  // Global Cmd+K / Ctrl+K listener before LocationSearchDialog chunk is loaded
+  useEffect(() => {
+    if (hasMountedSearch) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setHasMountedSearch(true);
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [hasMountedSearch]);
+
+  const handleOpenSearch = useCallback(() => {
+    setHasMountedSearch(true);
+    setSearchOpen(true);
+  }, []);
 
   const selectionContextValue = useMemo(
     () => ({
@@ -110,15 +138,19 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     showOptions={showOptions}
                     updateShowOptions={updateShowOptions}
                     onClearCountyFilter={handleClearCountyFilter}
-                    onOpenSearch={() => setSearchOpen(true)}
+                    onOpenSearch={handleOpenSearch}
                   />
-                  <LocationSearchDialog
-                    open={searchOpen}
-                    onOpenChange={setSearchOpen}
-                    displayType={displayType}
-                    countyFilter={countyFilter}
-                    onClearCountyFilter={handleClearCountyFilter}
-                  />
+                  {hasMountedSearch && (
+                    <Suspense fallback={null}>
+                      <LocationSearchDialog
+                        open={searchOpen}
+                        onOpenChange={setSearchOpen}
+                        displayType={displayType}
+                        countyFilter={countyFilter}
+                        onClearCountyFilter={handleClearCountyFilter}
+                      />
+                    </Suspense>
+                  )}
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:h-full">
                     <div className={displayType === "table" && !showOptions ? "col-span-full overflow-auto" : "min-h-[60vh] md:col-span-2 md:h-full"}>
                       {children}

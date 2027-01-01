@@ -1,4 +1,4 @@
-import { useMemo, useState, useTransition, useEffect } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { idColumnBuilder, dataColumnBuilder } from "./columns.tsx";
 import { DataTable } from "./DataTable.tsx";
@@ -18,7 +18,6 @@ export default function VotesTable({ isCountyLevel, countyFilter, updateIsCounty
   const navigate = useNavigate();
   const { locationResults, currentElectionRace, previousElectionRace, currentAbsenteeElection, baseAbsenteeElection, isLoading, isError, error } =
     useElectionData();
-  const [rows, updateRows] = useState<CombinedElectionRow[]>([]);
 
   const idColumns = useMemo(
     () => idColumnBuilder(isCountyLevel, updateIsCountyLevel, navigate, updateActiveSelection),
@@ -34,14 +33,8 @@ export default function VotesTable({ isCountyLevel, countyFilter, updateIsCounty
     return [...idColumns, ...dataColumns];
   }, [idColumns, dataColumns]);
 
-  const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    startTransition(() => {
-      const newRows = [...locationResults.values()].filter((row) => row.CTYNAME);
-      updateRows(newRows);
-    });
-  }, [locationResults]);
+  const computedRows = useMemo<CombinedElectionRow[]>(() => [...locationResults.values()].filter((row) => row.CTYNAME), [locationResults]);
+  const rows = useDeferredValue(computedRows);
 
   if (isLoading) return <div className="p-4">Loading...</div>;
   if (isError) return <div className="p-4">Error loading data: {error?.message}</div>;
@@ -71,7 +64,9 @@ export default function VotesTable({ isCountyLevel, countyFilter, updateIsCounty
           </CSVLink> */}
         </div>
       </div>
-      <div className="pt-6">{!isPending && <DataTable columns={columns} data={rows} initialSortColumn="county" />}</div>
+      <div className="pt-6">
+        <DataTable columns={columns} data={rows} initialSortColumn="county" />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, lazy, Suspense } from "react";
 import { ZoomOut, ZoomIn, X } from "lucide-react";
-import { useNavigate, useLocation } from "@tanstack/react-router";
+import { ClientOnly, useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useElectionData } from "@/context/ElectionDataProvider";
@@ -36,6 +36,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
     currentAbsenteeElection,
     baseAbsenteeElection,
     isLoading,
+    isSummaryLoading,
     isError,
     error,
   } = useElectionData();
@@ -60,7 +61,7 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
     return rawDate ? formatLastUpdated(rawDate) : null;
   }, [resultSummary?.lastUpdated, statewideResults?.lastUpdated]);
 
-  if (isLoading) return <span>Loading...</span>;
+  if (isSummaryLoading ?? isLoading) return <span>Loading...</span>;
   if (isError) return <span>Error loading data: {error?.message}</span>;
   if (!resultSummary) return <span>No data available</span>;
 
@@ -165,10 +166,14 @@ export default function VoteSummary({ countyFilter }: VoteSummaryProps) {
           <ElectionResultSummary race={previousElectionRace} raceResult={resultSummary?.electionResultsBase} showVoteMode={showVoteMode} />
         )}
         {showHistoricalTrend && (
-          <Suspense fallback={<div className="pt-4 text-xs text-muted-foreground">Loading historical trend...</div>}>
+          <>
             <div className="text-lg font-bold pt-6">Historical Trend (2016–2026)</div>
-            <HistoricalTrendChart level={historyLevel} locationId={historyLocationId} />
-          </Suspense>
+            <ClientOnly fallback={<div className="h-[220px] pt-2 text-xs text-muted-foreground">Loading historical trend...</div>}>
+              <Suspense fallback={<div className="h-[220px] pt-2 text-xs text-muted-foreground">Loading historical trend...</div>}>
+                <HistoricalTrendChart level={historyLevel} locationId={historyLocationId} />
+              </Suspense>
+            </ClientOnly>
+          </>
         )}
         {showDemographics && (resultSummary?.demographics?.total ?? 0) > 0 && resultSummary.demographics && (
           <>

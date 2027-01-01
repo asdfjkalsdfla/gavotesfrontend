@@ -17,6 +17,7 @@ interface ElectionDataContextValue {
   locationResults: Map<string, CombinedElectionRow>;
   countyResults: Map<string, CombinedElectionRow>;
   isLoading: boolean;
+  isSummaryLoading?: boolean;
   isError: boolean;
   error: Error | null;
 }
@@ -117,6 +118,7 @@ export function ElectionDataProvider({ isCountyLevel, countyFilter, includeDemog
       locationResults: activeLocationResults,
       countyResults: countyElectionData,
       isLoading: stateQuery.isLoading || countyQuery.isLoading || locationQuery.isLoading,
+      isSummaryLoading: stateQuery.isLoading || countyQuery.isLoading,
       isError: stateQuery.isError || countyQuery.isError || locationQuery.isError,
       error: stateQuery.error || countyQuery.error || locationQuery.error,
     };

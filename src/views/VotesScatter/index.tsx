@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback, useLayoutEffect, useTransition, type MouseEvent } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect, useTransition, type MouseEvent } from "react";
 import { scaleLinear, scaleSqrt } from "d3-scale";
 import { defineChart, dot, lineY } from "@tanstack/charts";
 import { findNearestPoint } from "@tanstack/charts/scene";
@@ -156,7 +156,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
   }, []);
 
   const [chartHeight, setChartHeight] = useState(FALLBACK_CHART_HEIGHT);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const node = containerRef.current;
     if (!node) return undefined;
     const observer = new ResizeObserver((entries) => {
@@ -365,6 +365,7 @@ export default function VotesScatterPlot({ isCountyLevel, updateActiveHover, upd
         <Chart
           definition={definition}
           height={chartHeight}
+          initialWidth={760}
           ariaLabel="Election results scatter plot"
           onRender={handleRender}
           onFocusChange={handleFocusChange as never}

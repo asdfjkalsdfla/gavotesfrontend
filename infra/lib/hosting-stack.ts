@@ -62,8 +62,21 @@ function buildViewerRequestCode(canonicalDomain: string, redirectHosts: string[]
   return `function handler(event) {
   const request = event.request;${redirectBlock}
   const uri = request.uri;
-  if (!uri.startsWith("/assets/") && !uri.startsWith("/static/") && !/\\.[^/]+$/.test(uri)) {
-    request.uri = "/index.html";
+  if (uri.startsWith("/assets/") || uri.startsWith("/static/") || /\\.[^/]+$/.test(uri)) {
+    return request;
+  }
+  const normalized = uri.length > 1 && uri.endsWith("/") ? uri.slice(0, -1) : uri;
+  if (
+    normalized === "/" ||
+    normalized === "/maps" ||
+    normalized === "/table" ||
+    normalized === "/scatter" ||
+    normalized === "/precincts/match" ||
+    /^\\/counties\\/[^/]+\\/(maps|table|scatter)$/.test(normalized)
+  ) {
+    request.uri = normalized === "/" ? "/index.html" : normalized + "/index.html";
+  } else {
+    request.uri = "/_shell.html";
   }
   return request;
 }
@@ -95,7 +108,7 @@ export class HostingStack extends cdk.Stack {
 
     const [canonicalDomain, ...redirectHosts] = props.domainNames;
     const viewerRequestFunction = new cloudfront.Function(this, "ViewerRequestFunction", {
-      comment: `SPA routing${redirectHosts.length > 0 ? ` and canonical redirect to ${canonicalDomain}` : ""}`,
+      comment: `Prerendered route + SPA fallback routing${redirectHosts.length > 0 ? ` and canonical redirect to ${canonicalDomain}` : ""}`,
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(buildViewerRequestCode(canonicalDomain, redirectHosts)),
     });

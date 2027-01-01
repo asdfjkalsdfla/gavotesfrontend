@@ -304,9 +304,9 @@ export default function HistoricalTrendChart({ level, locationId }: HistoricalTr
         </div>
       </div>
       {mode === "margin" ? (
-        <Chart definition={marginDefinition} height={190} ariaLabel="Historical election margin trend" />
+        <Chart definition={marginDefinition} height={190} initialWidth={320} ariaLabel="Historical election margin trend" />
       ) : (
-        <Chart definition={turnoutDefinition} height={190} ariaLabel="Historical election turnout trend" />
+        <Chart definition={turnoutDefinition} height={190} initialWidth={320} ariaLabel="Historical election turnout trend" />
       )}
     </div>
   );

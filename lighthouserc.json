@@ -1,9 +1,14 @@
 {
   "ci": {
     "collect": {
-      "staticDistDir": "./build",
-      "isSinglePageApplication": true,
-      "url": ["http://localhost/", "http://localhost/scatter", "http://localhost/table"],
+      "staticDistDir": "./build/client",
+      "isSinglePageApplication": false,
+      "url": [
+        "http://localhost/",
+        "http://localhost/scatter",
+        "http://localhost/table",
+        "http://localhost/counties/FULTON/maps"
+      ],
       "numberOfRuns": 3,
       "settings": {
         "chromeFlags": "--no-sandbox --headless=new"
